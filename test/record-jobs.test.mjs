@@ -7,7 +7,7 @@ import { recordJobs } from '../src/record-jobs.mjs';
 import { verifySnapshot } from '../src/verify.mjs';
 import { keccak256, toHex } from '../src/keccak.mjs';
 import { specBytes } from '../src/policy.mjs';
-import { FakeChain, IDS, fixtureTxs, specFor, acct, AMOUNT, WINDOW, NOW } from './helpers.mjs';
+import { FakeChain, IDS, fixtureTxs, specFor, acct, ctr, AMOUNT, WINDOW, NOW } from './helpers.mjs';
 
 const tx = fixtureTxs[0];
 
@@ -102,4 +102,22 @@ test('late vote and late finalize count as refused only when the error names the
   assert.equal(n.lateVoteRefused, true, 'the fake vote error is Expired, number 18');
   assert.equal(n.lateFinalizeRefused, false, 'a broken connection is not a contract refusal');
   assert.match(n.lateFinalizeError, /connection reset/);
+});
+
+test('--resume refuses a jobs.json or snapshot recorded for another kernel, evaluator or network', async () => {
+  const { root, d } = setup();
+  const broken = new FakeChain();
+  broken.decline = async () => { throw new Error('rpc down'); };
+  await assert.rejects(recordJobs({ chain: broken, d, fetchTx: async () => tx, root, ...quiet }));
+  const other = { ...d, jobs: ctr(77) };
+  const chain = new FakeChain();
+  await assert.rejects(recordJobs({ chain, d: other, fetchTx: async () => tx, root, resume: true, ...quiet }), /docs\/jobs.json was recorded on another/);
+  await assert.rejects(recordJobs({ chain, d: { ...d, evaluator: ctr(78) }, fetchTx: async () => tx, root, resume: true, ...quiet }), /another network, kernel or evaluator/);
+  await assert.rejects(recordJobs({ chain, d: { ...d, network: 'stellar:mainnet' }, fetchTx: async () => tx, root, resume: true, ...quiet }), /another network, kernel or evaluator/);
+  // a snapshot that disagrees is refused too, even when jobs.json matches
+  const snapPath = `${root}docs/snapshot/testnet.json`;
+  const snap = JSON.parse(readFileSync(snapPath, 'utf8'));
+  writeFileSync(snapPath, JSON.stringify({ ...snap, kernel: ctr(79) }));
+  await assert.rejects(recordJobs({ chain, d, fetchTx: async () => tx, root, resume: true, ...quiet }), /snapshot\/testnet.json was recorded on another/);
+  assert.deepEqual(chain.log, [], 'no chain write happened');
 });

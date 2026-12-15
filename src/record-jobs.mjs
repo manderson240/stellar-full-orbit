@@ -44,8 +44,15 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
     const prior = JSON.parse(readFileSync(jobsPath, 'utf8')).jobs ?? [];
     if (prior.length > 0 && !resume) throw new Error(`docs/jobs.json already holds ${prior.length} jobs. Refusing to overwrite them. Pass --resume to add the missing kinds.`);
     if (prior.length > 0) {
+      const file = JSON.parse(readFileSync(jobsPath, 'utf8'));
+      const snap = JSON.parse(readFileSync(`${root}${SNAPSHOT}`, 'utf8'));
+      for (const [name, doc] of [['docs/jobs.json', file], [SNAPSHOT, snap]]) {
+        if (doc.network !== d.network || doc.kernel !== d.jobs || doc.evaluator !== d.evaluator) {
+          throw new Error(`${name} was recorded on another network, kernel or evaluator than docs/deployments.json. Refusing to resume. Move the old file away if you redeployed.`);
+        }
+      }
       recorded = prior;
-      snapJobs = JSON.parse(readFileSync(`${root}${SNAPSHOT}`, 'utf8')).jobs;
+      snapJobs = snap.jobs;
     }
   }
   const done = (kind) => recorded.some((j) => j.kind === kind);
@@ -138,7 +145,7 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
     // After expiry and before the refund the job is still Submitted, so the contract answers Expired.
     const lateVote = await refusedWith(() => chain.vote(o.jobId, m1, true, deliverableOf(manifest), deliverableOf(manifest)), /\bExpired\b|Contract, #18\b/);
     const refund = await chain.claimRefund(o.jobId);
-    // After the refund the kernel state is Expired, so finalize answers BadState.
+    // After the refund the job is Expired in the kernel, so the evaluator's own finalize check answers BadState (#3).
     const lateFinalize = await refusedWith(() => chain.finalize(o.jobId), /\bBadState\b|Contract, #3\b/);
     await finish(o, {
       kind: 'late-submit', outcome: 'expired-after-late-submit', manifest, settleTx: refund.txHash,
