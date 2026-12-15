@@ -59,15 +59,15 @@ The diagram is in `docs/architecture_diagram.png`.
 Every number below comes from a command I ran on 2026-12-15.
 
 - `cargo test --offline -p arl-evaluator` runs 34 tests. `cargo test --offline -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
-- `npm test` runs 75 Node tests.
+- `npm test` runs 97 Node tests.
 - `npm run check-vectors` prints "15 of 18 upstream vectors pass". The three it skips are the arbiter ruling vectors, which I did not build.
 - Mutation check: I changed the rejection rule to `rejections >= threshold` and 3 evaluator tests failed. I restored it and all 34 passed.
-- A judge can run `npm ci && npm test` and `npm run demo -- --offline` with no key and no network.
+- A judge can run `npm ci && npm test` and `npm run demo -- --offline --allow-fixture` with no key and no network.
 - Testnet evidence: pending deploy. Contract ids, wasm hashes, transaction hashes, fees and ledger times will be added to `docs/deployments.json` and the README after I deploy.
 
 ### Limits
 
-- Nothing is deployed yet. The seller's live wiring, signing and RPC calls are not written.
+- Nothing is deployed yet. The RPC reader, the CLI signing adapter, the deploy script and the job recorder are written and tested with fakes, and have not run against deployed contracts.
 - Node tests run against `FakeChain`, an in-memory test double. It is not the contracts.
 - `docs/snapshot/fixture.json` is a fixture built by script. It is not a recorded testnet job.
 - No dispute layer, no bond and no member payment. `challengeWindow` and `bond` are "0", so a policy aware ARL client would refuse these terms.

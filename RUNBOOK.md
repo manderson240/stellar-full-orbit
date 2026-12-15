@@ -1,0 +1,82 @@
+# Runbook: from keys to recorded testnet jobs
+
+Run these in a terminal in this folder. Every command below is written and tested against a fake runner and a recorded RPC shape. None has run against the deployed contracts yet, so the "expected" lines are what the code prints, not a captured run. I will replace them with the real output after the first run.
+
+## 0. What you need
+
+Node 22.13 or newer, Rust with the `wasm32v1-none` target, and stellar CLI 30.0.1 in `PATH` (`stellar --version`). `npm ci` first.
+
+## 1. Create the six keys (you, once)
+
+The CLI keeps the secrets. This code only ever passes the alias name.
+
+```
+for a in sfo-admin sfo-seller sfo-buyer sfo-m1 sfo-m2 sfo-m3; do stellar keys generate $a --network testnet --fund; done
+```
+
+Check: `stellar keys address sfo-admin` prints a `G...` address for each alias. If `--fund` fails, fund each address from `https://friendbot.stellar.org?addr=<address>`.
+
+## 2. Check the read path (no key needed)
+
+```
+npm run rpc-check
+```
+
+Expected: a ledger close time, `native SAC symbol native`, a `0x` plus 64 hex wasm hash for the public contract, and the control line `... is not a wasm contract`.
+
+## 3. Deploy
+
+```
+npm run deploy
+```
+
+Expected lines, in order: `aliases found: sfo-admin, sfo-seller, sfo-buyer, sfo-m1, sfo-m2, sfo-m3`, three `building ...` lines, then `kernel: C...`, `evaluator: C...`, `router: C...`, and `wrote docs/deployments.json and docs/spec.json`.
+
+- A missing alias stops it first, naming the alias and the command to create it.
+- A filled `docs/deployments.json` stops it with "already filled". To start over, `git checkout docs/deployments.json` and deploy again.
+- The kernel token is the native XLM contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`.
+
+Then check the terms and the contracts:
+
+```
+npm run terms
+```
+
+Expected: a JSON 402 body with `scheme` `arl-escrow` and the three contract ids you just saw.
+
+## 4. Record the five jobs
+
+```
+npm run record-jobs
+```
+
+It runs about 8 minutes, because two jobs must pass their 150 second expiry. Expected log: `approved: opened job N`, `N: completed, kernel state Completed`, then `rejected` (kernel state Rejected), `declined` (Rejected), `expired` (Expired) and `late-submit` (Expired), and the closing line `five jobs recorded.`
+
+It writes `docs/jobs.json` (ids, outcomes, open, vote and settle tx hashes) and `docs/snapshot/testnet.json`. Each job is written as soon as it ends, so a failure keeps the earlier jobs.
+
+## 5. Verify and replay
+
+```
+npm run verify
+npm run demo
+```
+
+Expected: the fixture block, then a `testnet.json: recorded (5 jobs)` block with `deliverable matches` and `tally matches` where they apply, five `live job N: kernel ... matches` lines read from the RPC, and `RESULT: 5 recorded jobs checked`. Exit code 0.
+
+Exit codes: 0 checked, 1 a mismatch, 2 not deployed, 3 only the fixture was checked (pass `--offline --allow-fixture` to accept that).
+
+## 6. Serve the seller (optional)
+
+```
+npm run serve
+```
+
+Expected: `seller listening on http://127.0.0.1:8402/explain`. A request with no `X-ARL-Job` header answers 402 with the terms.
+
+## 7. Then
+
+Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json` and `docs/snapshot/testnet.json` by name. Tell me, and I replace every "pending deploy" in the README and the BUIDL file with the ids and hashes from those files, and re-run the checks.
+
+## If a CLI call fails
+
+Three details of `stellar contract invoke` could not be checked without a key: the argument flag names (written as `--job_id`, `--work_hash`), the empty `--opt ''` for the kernel `submit`, and the line that carries the transaction hash on stderr. The failure message includes the CLI's own error text. Send me that text and the command line, and I fix the adapter in `src/cli.mjs`.

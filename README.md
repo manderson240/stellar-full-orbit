@@ -22,7 +22,7 @@ Read-only commands a judge can paste today, none needs a key:
 ```
 npm ci && npm test
 npm run check-vectors
-npm run demo -- --offline
+npm run demo -- --offline --allow-fixture
 ```
 
 Chain getters will be listed here after deploy. Last read of live state: not yet, pending deploy.
@@ -56,7 +56,7 @@ pass         rejected-while-threshold-reachable   refused: threshold was still r
 15 of 18 upstream vectors pass, out of scope: reexec-overturned, overturned-without-ruling, ruling-flag-mismatch
 Settlement binding and committee decision checks are ported. Document schema checks (parseTask, parseProof, parsePolicy) are not.
 
-$ npm run demo -- --offline
+$ npm run demo -- --offline --allow-fixture
 fixture.json: FIXTURE, not testnet evidence (3 jobs)
   job fixture-1 completed deliverable matches  tally matches  settle tx pending deploy
   job fixture-2 rejected  deliverable matches  tally matches  settle tx pending deploy
@@ -72,12 +72,12 @@ Needs Node 22.13 or newer. Reading the demo needs no key, no network and no Rust
 npm ci
 npm test
 npm run check-vectors
-npm run demo -- --offline
-npm run verify -- --offline
+npm run demo -- --offline --allow-fixture
+npm run verify -- --offline --allow-fixture
 npm run terms
 ```
 
-`npm run demo -- --offline` and `npm run verify -- --offline` read `docs/snapshot/`, which today holds one fixture file marked as a fixture. They print "no recorded testnet job was verified" until real jobs are recorded. `npm run terms` refuses and says "pending deploy" until `docs/deployments.json` is filled in. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --offline --workspace`, and `stellar contract build` to build the wasm.
+`npm run demo -- --offline` and `npm run verify -- --offline` read `docs/snapshot/`, which today holds one fixture file marked as a fixture. They print "no recorded testnet job was verified" and exit 3 until real jobs are recorded, so the commands above pass `--allow-fixture` to accept that. After deploy, `npm run deploy`, `npm run record-jobs`, `npm run verify` and `npm run demo` are in RUNBOOK.md. `npm run terms` refuses and says "pending deploy" until `docs/deployments.json` is filled in. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --offline --workspace`, and `stellar contract build` to build the wasm.
 
 ## How it works
 
@@ -85,7 +85,7 @@ npm run terms
 2. The seller answers an unpaid request with a 402 body in the `arl-escrow` terms. After the job exists it runs the checks of spec section 3, calls `approve_committee`, runs the policy and answers with `X-ARL-Job` and `X-ARL-Deliverable`.
 3. Each member calls `accept`, reads the spec bytes from the evaluator, re-runs the `explain_tx/1` policy against a pinned Horizon, and calls `vote`. A member never sees the seller's bytes. It compares its own deliverable with the work hash the kernel holds.
 4. The seller calls the kernel `submit` once `threshold` members accepted, and only if `now + voteWindow + margin < expires_at`.
-5. Anyone calls `finalize`. Approvals reaching the threshold call `kernel.complete`. Rejections above `n - threshold` call `kernel.reject`. A window that ends with no decision also refunds.
+5. Anyone calls `finalize`. Approvals reaching the threshold call `kernel.complete`. Rejections above `n - threshold` call `kernel.reject`. A window that ends with no decision also refunds. A decided approval that nobody finalizes before `expires_at` loses to the kernel refund, so the member process also runs a keeper (`runKeeper` in `src/member.mjs`) that calls `finalize` for anyone.
 
 The deliverable is `keccak256` of the RFC 8785 bytes of the result manifest. The buyer accepts a response body only if its keccak256 equals the work hash stored in the kernel.
 
@@ -121,8 +121,9 @@ The spec's own section 7 lists four limits.
 | Kernel | Real stellar-8183 source, unmodified, built on soroban-sdk 30.0.0 |
 | Node tests for seller, buyer and member | Run against `FakeChain`, an in-memory test double in `test/helpers.mjs`. It is not the contracts. |
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
-| `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. |
-| Live RPC reads, signing, submitting, the seller server's live wiring | Not written. They need keys and deployed ids: pending deploy |
+| `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. |
+| Live RPC reads (`src/rpc.mjs`) | Written. `npm run rpc-check` ran against the public testnet RPC on 2026-12-15: ledger time, the native XLM contract symbol, and the wasm hash of a public contract from a neighbour project. Reads of this build's own contracts: pending deploy |
+| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs`, `npm run serve` | Written and tested with a fake runner that records the commands. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. Not run against deployed contracts: pending deploy. Steps and expected output are in RUNBOOK.md |
 | Committee in the planned demo | 3 keys run by one person. It is a protocol demonstration, not an independent committee |
 
 ## Prior art
@@ -159,7 +160,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --offline -p arl-evaluator` | 34 |
 | Router | `cargo test --offline -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --offline -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 75 |
+| Node | `npm test` | 97 |
 
 The Node suite includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -200,31 +201,41 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | contracts/router/src/test.rs | 257 |
 | src/arl-job.mjs | 33 |
 | src/buyer.mjs | 47 |
+| src/chain.mjs | 32 |
 | src/check-vectors.mjs | 58 |
+| src/cli.mjs | 79 |
 | src/deliverable.mjs | 9 |
-| src/demo.mjs | 17 |
+| src/demo.mjs | 8 |
+| src/deploy.mjs | 77 |
 | src/evidence.mjs | 84 |
 | src/horizon.mjs | 10 |
 | src/jcs.mjs | 22 |
 | src/keccak.mjs | 87 |
 | src/loc.mjs | 24 |
-| src/member.mjs | 53 |
+| src/member.mjs | 81 |
 | src/policy.mjs | 54 |
+| src/record-jobs.mjs | 140 |
+| src/rpc-check.mjs | 16 |
+| src/rpc.mjs | 79 |
 | src/seller.mjs | 128 |
+| src/serve.mjs | 40 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
-| src/verify.mjs | 67 |
+| src/verify.mjs | 104 |
+| test/adapters.test.mjs | 190 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
 | test/docs.test.mjs | 41 |
 | test/hash.test.mjs | 40 |
-| test/helpers.mjs | 56 |
+| test/helpers.mjs | 85 |
 | test/job-header.test.mjs | 33 |
+| test/keeper.test.mjs | 59 |
 | test/member.test.mjs | 94 |
+| test/record-jobs.test.mjs | 58 |
 | test/seller.test.mjs | 143 |
 | test/terms.test.mjs | 77 |
-| test/verify.test.mjs | 84 |
-| total | 3121 |
+| test/verify.test.mjs | 93 |
+| total | 3985 |
 
 ## Future roadmap
 
