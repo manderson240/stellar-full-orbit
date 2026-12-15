@@ -154,7 +154,7 @@ function deployEnv(aliasesPresent = ALIASES) {
     return { stdout: '', stderr: '' };
   };
   const reader = { getWasmHash: async (id) => '0x' + Buffer.alloc(32, id.charCodeAt(5)).toString('hex') };
-  return { dir, deploymentsPath, specPath: join(dir, 'spec.json'), calls, run, reader, log: () => {}, sleep: async () => {} };
+  return { dir, deploymentsPath, specPath: join(dir, 'spec.json'), partialPath: join(dir, 'deploy.partial.json'), fingerprint: () => 'fp-test', calls, run, reader, log: () => {}, sleep: async () => {} };
 }
 
 test('deploy: kernel with the native XLM token, then evaluator, then router, and a file that npm run terms accepts', async () => {
