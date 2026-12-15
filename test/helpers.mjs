@@ -46,11 +46,40 @@ export class FakeChain {
   async approveCommittee() { this.log.push('approveCommittee'); }
   async waitAccepted() { this.log.push('waitAccepted'); }
   async accept(_id, m) { this.log.push(`accept ${m}`); this.cfg.accepted = [...this.cfg.accepted, m]; }
-  async submit(_id, h) { this.log.push('submit'); this.job.state = 'Submitted'; this.job.workHash = h; }
-  async decline() { this.log.push('decline'); this.job.state = 'Rejected'; }
+  async submit(_id, h) { this.log.push('submit'); this.job.state = 'Submitted'; this.job.workHash = h; return { txHash: 'submit-tx' }; }
+  async decline() { this.log.push('decline'); this.job.state = 'Rejected'; return { txHash: 'decline-tx' }; }
   async vote(_id, m, approve, deliverable) {
     this.log.push(`vote ${approve}`);
+    if (this.t >= this.job.expiresAt) throw new Error('vote refused after expiry');
     this.votes.push({ m, approve, deliverable });
+    if (approve) this.cfg.approvals = (this.cfg.approvals ?? 0) + 1;
+    else this.cfg.rejections = (this.cfg.rejections ?? 0) + 1;
     if (!this.cfg.voteStart) this.cfg.voteStart = this.t;
+  }
+  // Added for the recorder: the open, finalize and refund paths, with the contract rules.
+  async sleep(ms) { this.t += Math.ceil(ms / 1000); }
+  async open({ expiresAt, specHash, spec, committee, threshold, voteWindow, provider }) {
+    this.log.push('open');
+    this.job = { id: '1', state: 'Funded', provider, evaluator: IDS.evaluator, budget: AMOUNT, expiresAt, workHash: null };
+    this.cfg = { specHash, threshold, committee, voteWindow, voteStart: 0, spec, accepted: [], approvals: 0, rejections: 0, settled: false };
+    this.votes = [];
+    return { jobId: '1', txHash: 'open-tx' };
+  }
+  async finalize() {
+    this.log.push('finalize');
+    if (this.cfg.settled || this.job.state !== 'Submitted') throw new Error('finalize refused');
+    const { approvals, rejections, committee, threshold } = this.cfg;
+    if (approvals >= threshold) this.job.state = 'Completed';
+    else if (rejections > committee.length - threshold) this.job.state = 'Rejected';
+    else if (this.cfg.voteStart !== 0 && this.t > this.cfg.voteStart + this.cfg.voteWindow) this.job.state = 'Rejected';
+    else throw new Error('not decided');
+    this.cfg.settled = true;
+    return { txHash: 'finalize-tx' };
+  }
+  async claimRefund() {
+    this.log.push('claimRefund');
+    if (this.t < this.job.expiresAt || !['Funded', 'Submitted'].includes(this.job.state)) throw new Error('refund refused');
+    this.job.state = 'Expired';
+    return { txHash: 'refund-tx' };
   }
 }

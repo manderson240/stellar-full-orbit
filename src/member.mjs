@@ -1,5 +1,6 @@
 import { parseSpec, explainTx, SpecError } from './policy.mjs';
 import { deliverableOf } from './deliverable.mjs';
+import { tally } from './verify.mjs';
 
 const ZERO = '0x' + '00'.repeat(32);
 
@@ -50,4 +51,31 @@ export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs =
   const approve = mine === job.workHash;
   await chain.vote(jobId, member, approve, approve ? job.workHash : ZERO, mine);
   return approve ? 'approved' : 'rejected';
+}
+
+/**
+ * The permissionless finalize keeper. A decided approval that nobody finalizes before expires_at
+ * loses to claim_refund, so a member process runs this after it votes. Anyone may run it.
+ * It returns the job state it left behind and the finalize tx hash if this keeper sent it.
+ * @returns {Promise<{state:string, txHash:string|null}>}
+ */
+export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms), pollMs = 3000 }) {
+  for (;;) {
+    const job = await chain.getJob(jobId);
+    if (job.state !== 'Submitted') return { state: job.state, txHash: null };
+    const now = await chain.now();
+    if (now >= job.expiresAt) return { state: 'Expired', txHash: null };
+    const cfg = await chain.getConfig(jobId);
+    const decided = tally(cfg.committee.length, cfg.threshold, cfg.approvals, cfg.rejections) !== 'pending';
+    const windowOver = cfg.voteStart !== 0 && now > cfg.voteStart + cfg.voteWindow;
+    if (decided || windowOver) {
+      try {
+        const r = await chain.finalize(jobId);
+        return { state: (await chain.getJob(jobId)).state, txHash: r?.txHash ?? null };
+      } catch {
+        // another keeper may have finalized first, the next read tells
+      }
+    }
+    await sleep(pollMs);
+  }
 }
