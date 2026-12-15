@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, copyFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, copyFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { nativeToScVal } from '@stellar/stellar-sdk';
@@ -206,13 +206,30 @@ test('deploy records each contract id as it appears, and a rerun resumes without
     if (argv[1] === 'deploy' && ++deploys === 2) throw new CliError('network died');
     return base(argv);
   };
-  await assert.rejects(deploy({ ...env, run: dying, partialPath }), /network died/);
+  await assert.rejects(deploy({ ...env, run: dying, partialPath, fingerprint: () => 'fp-1' }), /network died/);
   const saved = JSON.parse(readFileSync(partialPath, 'utf8'));
-  assert.deepEqual(Object.keys(saved), ['kernel']);
+  assert.deepEqual(Object.keys(saved.ids), ['kernel']);
+  assert.equal(saved.network, 'stellar:testnet');
+  assert.equal(saved.kernelWasmSha256, 'fp-1');
   assert.equal(JSON.parse(readFileSync(env.deploymentsPath, 'utf8')).jobs, null, 'the pending file is untouched');
   const before = env.calls.filter((c) => c[1] === 'deploy').length;
-  const filled = await deploy({ ...env, partialPath });
-  assert.equal(filled.jobs, saved.kernel, 'the kernel from the first run is reused');
+  const filled = await deploy({ ...env, partialPath, fingerprint: () => 'fp-1' });
+  assert.equal(filled.jobs, saved.ids.kernel, 'the kernel from the first run is reused');
   assert.equal(env.calls.filter((c) => c[1] === 'deploy').length - before, 2, 'only evaluator and router deployed on the rerun');
   assert.ok(!existsSync(partialPath), 'the partial file is removed once everything is written');
+});
+
+test('deploy refuses to resume a partial file written for another kernel build or network', async () => {
+  const env = deployEnv();
+  const partialPath = join(env.dir, 'deploy.partial.json');
+  const base = env.run;
+  let n = 0;
+  const dying = (argv) => { if (argv[1] === 'deploy' && ++n === 2) throw new CliError('network died'); return base(argv); };
+  await assert.rejects(deploy({ ...env, run: dying, partialPath, fingerprint: () => 'fp-1' }), /network died/);
+  const before = env.calls.length;
+  await assert.rejects(deploy({ ...env, partialPath, fingerprint: () => 'fp-2' }), /another network or another build.*Delete the file/);
+  assert.ok(!env.calls.slice(before).some((c) => c[1] === 'deploy'), 'nothing deployed on the refused resume');
+  const edited = JSON.parse(readFileSync(partialPath, 'utf8'));
+  writeFileSync(partialPath, JSON.stringify({ ...edited, network: 'stellar:mainnet' }));
+  await assert.rejects(deploy({ ...env, partialPath, fingerprint: () => 'fp-1' }), /another network/);
 });
