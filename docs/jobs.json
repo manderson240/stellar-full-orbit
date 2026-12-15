@@ -1,8 +1,63 @@
 {
   "schema": 1,
-  "status": "pending deploy",
+  "status": "recorded",
   "network": "stellar:testnet",
-  "note": "Empty until the testnet jobs are recorded. Every entry will carry a job id, outcome, tx hashes read from stellar.expert, and the path of its snapshot.",
-  "job_fields": ["jobId", "outcome", "openTx", "voteTxs", "settleTx", "snapshot"],
-  "jobs": []
+  "kernel": "CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS",
+  "evaluator": "CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS",
+  "jobs": [
+    {
+      "kind": "approved",
+      "jobId": "2",
+      "outcome": "completed",
+      "kernelState": "Completed",
+      "openTx": "a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f",
+      "voteTxs": [],
+      "settleTx": "5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048",
+      "snapshot": "docs/snapshot/testnet.json"
+    },
+    {
+      "kind": "rejected",
+      "jobId": "3",
+      "outcome": "rejected",
+      "kernelState": "Rejected",
+      "openTx": "187377ee51b522fd81a260fb274b6618fbc3853a16036de5dd5fb9da21b47c2b",
+      "voteTxs": [],
+      "settleTx": "734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0",
+      "snapshot": "docs/snapshot/testnet.json"
+    },
+    {
+      "kind": "declined",
+      "jobId": "4",
+      "outcome": "declined",
+      "kernelState": "Rejected",
+      "openTx": "c3c4b078a6c787e74c7dc28f8353031b48dfeae8b3b3d1c28f58735ca2d30432",
+      "voteTxs": [],
+      "settleTx": "927989621cf54cf40f2c218c7bad31b13593f7d2e0b2bc3a98599c9a7467aa0b",
+      "snapshot": "docs/snapshot/testnet.json"
+    },
+    {
+      "kind": "expired",
+      "jobId": "5",
+      "outcome": "expired",
+      "kernelState": "Expired",
+      "openTx": "5876e7579a38228ee7eecfa86f92afd777092a81c2725b51fcc0c24640f8ba2f",
+      "voteTxs": [],
+      "settleTx": "828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c",
+      "snapshot": "docs/snapshot/testnet.json"
+    },
+    {
+      "kind": "late-submit",
+      "jobId": "6",
+      "outcome": "expired-after-late-submit",
+      "kernelState": "Expired",
+      "openTx": "2576e7a9d938e5f8a3a5ba5c473dd16a19cd2555e530fa73e7969972eb0f4e96",
+      "voteTxs": [],
+      "settleTx": "b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472",
+      "snapshot": "docs/snapshot/testnet.json",
+      "notes": {
+        "lateVoteRefused": true,
+        "lateFinalizeRefused": true
+      }
+    }
+  ]
 }

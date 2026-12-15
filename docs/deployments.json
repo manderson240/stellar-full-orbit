@@ -1,16 +1,25 @@
 {
-  "status": "pending deploy",
+  "status": "deployed",
   "network": "stellar:testnet",
-  "jobs": null,
-  "evaluator": null,
-  "router": null,
-  "asset": null,
-  "payTo": null,
-  "committee": null,
+  "jobs": "CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS",
+  "evaluator": "CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS",
+  "router": "CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2",
+  "asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "payTo": "GDYUCNH672TGCKNLIIKF5AEVGQLLSPSA4MQ66DUXWCJTH2QKKTILFFLD",
+  "committee": [
+    "GDVRHKZFHPMI22TCQO6YFZPONBSEBWZO7OE6LGOHL6P3IRDLYA266NBF",
+    "GAIJAVBQ5GCUACKGWK5AXLDXIMVCPOXOUWNE4UY2ZZU3RMQZCORPV5H3",
+    "GBAS7DAZPQOFEWRU6U4TE7EOD2WFJUGPBE4J3ASNA56KBITY5CQYHZNL"
+  ],
   "threshold": 2,
-  "amount": null,
-  "specUri": null,
-  "specHash": null,
+  "amount": "10000000",
+  "specUri": "https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/spec.json",
+  "specHash": "0x6863ffbafe6fbd784d836ab6ef775744bc52c722f0fafa2e776af453444fb657",
   "voteWindow": 3600,
-  "expiresIn": null
+  "expiresIn": "86400",
+  "buyer": "GAY7SIYVOTVNULEK6USMFIW4T4CL6ATK5ZU5UTSGXONLIRZAPEC6N4MG",
+  "admin": "GBFT5TZ76GDIEDXAVJDUXGFFPJ2DYEANJITZW5IGDR4W7MFAIQV7VUAD",
+  "kernelWasmHash": "0x7cc93c2465d1068a94828f8a1c8baed809a97a4c5035b38dc480f747e9c4e2f8",
+  "evaluatorWasmHash": "0x9e8256e080f450fd4e8794e4b90d45fbf012c43681b331fce60643d352798a40",
+  "routerWasmHash": "0x5cb6040c15c19d41f5e1188a718b4516e5263edeb0e8e28044914c8ab803f3f0"
 }

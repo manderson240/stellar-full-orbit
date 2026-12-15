@@ -1,0 +1,98 @@
+{
+  "network": "stellar:testnet",
+  "kernel": "CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS",
+  "evaluator": "CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS",
+  "jobs": [
+    {
+      "jobId": "2",
+      "outcome": "completed",
+      "workHash": "0x01d744a15d0adf1ce63f200a7091e8eabfcfeb1766b618276af859c3de23fe7e",
+      "manifest": {
+        "version": "arl-explain/1",
+        "spec_hash": "0x6863ffbafe6fbd784d836ab6ef775744bc52c722f0fafa2e776af453444fb657",
+        "tx_hash": "013d3b96728ce4ad59fc266b8561321dd4ac2473fb08150b158727a393e64df5",
+        "ledger": 6257223,
+        "created_at": "2026-12-15T04:42:48Z",
+        "successful": true,
+        "fee_charged": "11961",
+        "operation_count": 1,
+        "source_account": "GCLWKHHHGBOYXMTSFBJNGCFEWIQ4NZWAGZR6GPB4NLMSLBYW4UP3N4SQ",
+        "memo_type": "none",
+        "memo": null
+      },
+      "committeeSize": 3,
+      "threshold": 2,
+      "approvals": 2,
+      "rejections": 0,
+      "settleTx": "5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048"
+    },
+    {
+      "jobId": "3",
+      "outcome": "rejected",
+      "workHash": "0x398011ad76cdc1f908eaba55ff9694493c55d7e15f00f7b0655250f00707d5b8",
+      "manifest": {
+        "version": "arl-explain/1",
+        "spec_hash": "0x6863ffbafe6fbd784d836ab6ef775744bc52c722f0fafa2e776af453444fb657",
+        "tx_hash": "013d3b96728ce4ad59fc266b8561321dd4ac2473fb08150b158727a393e64df5",
+        "ledger": 6257223,
+        "created_at": "2026-12-15T04:42:48Z",
+        "successful": true,
+        "fee_charged": "1",
+        "operation_count": 1,
+        "source_account": "GCLWKHHHGBOYXMTSFBJNGCFEWIQ4NZWAGZR6GPB4NLMSLBYW4UP3N4SQ",
+        "memo_type": "none",
+        "memo": null
+      },
+      "committeeSize": 3,
+      "threshold": 2,
+      "approvals": 0,
+      "rejections": 2,
+      "settleTx": "734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0"
+    },
+    {
+      "jobId": "4",
+      "outcome": "declined",
+      "workHash": null,
+      "manifest": null,
+      "committeeSize": 3,
+      "threshold": 2,
+      "approvals": 0,
+      "rejections": 0,
+      "settleTx": "927989621cf54cf40f2c218c7bad31b13593f7d2e0b2bc3a98599c9a7467aa0b"
+    },
+    {
+      "jobId": "5",
+      "outcome": "expired",
+      "workHash": null,
+      "manifest": null,
+      "committeeSize": 3,
+      "threshold": 2,
+      "approvals": 0,
+      "rejections": 0,
+      "settleTx": "828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c"
+    },
+    {
+      "jobId": "6",
+      "outcome": "expired-after-late-submit",
+      "workHash": "0x01d744a15d0adf1ce63f200a7091e8eabfcfeb1766b618276af859c3de23fe7e",
+      "manifest": {
+        "version": "arl-explain/1",
+        "spec_hash": "0x6863ffbafe6fbd784d836ab6ef775744bc52c722f0fafa2e776af453444fb657",
+        "tx_hash": "013d3b96728ce4ad59fc266b8561321dd4ac2473fb08150b158727a393e64df5",
+        "ledger": 6257223,
+        "created_at": "2026-12-15T04:42:48Z",
+        "successful": true,
+        "fee_charged": "11961",
+        "operation_count": 1,
+        "source_account": "GCLWKHHHGBOYXMTSFBJNGCFEWIQ4NZWAGZR6GPB4NLMSLBYW4UP3N4SQ",
+        "memo_type": "none",
+        "memo": null
+      },
+      "committeeSize": 3,
+      "threshold": 2,
+      "approvals": 0,
+      "rejections": 0,
+      "settleTx": "b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472"
+    }
+  ]
+}
