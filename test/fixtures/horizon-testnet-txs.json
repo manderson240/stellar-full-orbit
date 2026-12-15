@@ -1,0 +1,208 @@
+{
+ "source": "https://horizon-testnet.stellar.org",
+ "read": "2026-12-15",
+ "note": "public testnet transactions, fields kept as served",
+ "txs": [
+  {
+   "hash": "013d3b96728ce4ad59fc266b8561321dd4ac2473fb08150b158727a393e64df5",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "11961",
+   "operation_count": 1,
+   "source_account": "GCLWKHHHGBOYXMTSFBJNGCFEWIQ4NZWAGZR6GPB4NLMSLBYW4UP3N4SQ",
+   "memo_type": "none"
+  },
+  {
+   "hash": "c1b231840e6d6d7c37fe4d769389171b336e1303b31798eb290d5744fd39f1d4",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "3499",
+   "operation_count": 1,
+   "source_account": "GALCIR6XD26PPS4GU5BECQBQEJ272RJTHXL2PRCOEZFDUEPYQ5BJOBAU",
+   "memo_type": "none"
+  },
+  {
+   "hash": "05cc9b249c8d82750424a6b4f46625f430c553d9e8bff00341be6933eb12d9d6",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "5534",
+   "operation_count": 1,
+   "source_account": "GCBIAX4GI7HKIBWUHURKD7BY6WTH2LUGPITBEY4HIMOZRGPHDWD4JTCG",
+   "memo_type": "none"
+  },
+  {
+   "hash": "2250fd79c0477ac295854041b81fd22c2930d85411fbfa1602643d73075db0fc",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "11961",
+   "operation_count": 1,
+   "source_account": "GAEQ5IUNQTW36XMQF6MR2VWKPG3JOF6IKEGAD2JQ6OUNKTUVBAIE5AO3",
+   "memo_type": "none"
+  },
+  {
+   "hash": "730d850cdacfd13166d7ed783131f45e5ac2fbaf9e7076b35516e7ce08a8b304",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "13799",
+   "operation_count": 1,
+   "source_account": "GC6IF33RVAUXNY6BYVVR53KHAHPH4O2BW2AAJGHONWJTQT6CXJTICH6F",
+   "memo_type": "none"
+  },
+  {
+   "hash": "cf080cbf5a630ef8048a71924891508e1d210938f86a29c58b89e6bc36d489ed",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "96132",
+   "operation_count": 1,
+   "source_account": "GDBXA45UBW2O3UH2RJOCOBXRGEMIP5745RQRINZZ2WHKECHHKKUWDOBH",
+   "memo_type": "none"
+  },
+  {
+   "hash": "8319ff72ebcfe33e3fdcb2e57ba7f863152cf46443dc11518fc37079bec2415b",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "39897",
+   "operation_count": 1,
+   "source_account": "GAZVISCPFN5C7FIXKMONAPGXWTVCM5K3MZ2QIISGMY2NFKLCGFJ3QWDH",
+   "memo_type": "none"
+  },
+  {
+   "hash": "a32efebb7ec9f19a765a52c783e6b3bc6cd7b78bf1e0add53594c5a83ca47320",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "294182",
+   "operation_count": 1,
+   "source_account": "GAR7ON5MA2M5YSZ33RXNVYWF6O2TSO6JKS4T2ZRVPAAUP3Q22IGCXDUM",
+   "memo_type": "none"
+  },
+  {
+   "hash": "069edb73eed4671dc354531ccd9af69dea2fb5244c8c6f87b67d6ad9857d6bd1",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "74487",
+   "operation_count": 1,
+   "source_account": "GDD4RUOTYCCP5VRM4D4VIQ7MJKCHE44HPGSOBQBVAFJIKQA7DZRKLXWT",
+   "memo_type": "none"
+  },
+  {
+   "hash": "bbccaec6af1c726ae90c04e65ecaea8576bebc918e8e515bb5f6aaa7c40bccf3",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "200",
+   "operation_count": 1,
+   "source_account": "GDWFX7TKYBBH2N347O2NPMCRA2RNUSQV4FERFE4Y34JQP2TLT2QHPDIY",
+   "memo_type": "none"
+  },
+  {
+   "hash": "1f30714baa98bb3e8bc39260becd96543984318cb42bfe06b08ee30eda2cd6c1",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "200",
+   "operation_count": 1,
+   "source_account": "GAN7TYJLPJMHT5YXZASQSW2KG6XI7NIG3OIG2YEFSB2B7T3NBGEJ45DV",
+   "memo_type": "none"
+  },
+  {
+   "hash": "f66e72eb8bf63a6bcc75d6ba281dcb6d45365e199e2becf455df7b9c4ef78fe1",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "2400",
+   "operation_count": 24,
+   "source_account": "GDUSAAZMM7YADWOLMYGSSS6K43PDZOJQHHZ4OXLLXNDF3Y6ZIODCW2GW",
+   "memo_type": "none"
+  },
+  {
+   "hash": "6d68f93bb795860c002e8405edb6c96470f038cfb7e7e192ffb2575da3caaae7",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "100",
+   "operation_count": 1,
+   "source_account": "GCPLRCGM7ZAJVY2WONHDNEATWNVWP2CDZT4IZ2WGE6BCZNC3KFCSC6Y4",
+   "memo_type": "none"
+  },
+  {
+   "hash": "29444838f8f8a27b8b3e019dc4bcdfb2c7d46eb7b07f9f8760ae33330784fbd8",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "100",
+   "operation_count": 1,
+   "source_account": "GBZA5ME5GTIC7NZUKT2XIUPVNY57SZ5Q324BA56HX76W34CYMQ46RMXN",
+   "memo_type": "none"
+  },
+  {
+   "hash": "dca91c10065648b08d5d62b459ae9679d6bde0b071e77caedd932f2adba8128c",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "2400",
+   "operation_count": 24,
+   "source_account": "GDYDT6TZDNEXYW7MT6JOQRLWN5VDH3KS2W4MRIOUNYTE44MN6CFNC5RW",
+   "memo_type": "none"
+  },
+  {
+   "hash": "9d31d8ac85f37201c6d84c099c5d3b5e5648f5e0541d24d4db8ab929987db7c8",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "100",
+   "operation_count": 1,
+   "source_account": "GCEL5A4KR7SWK2AALK3BFKRKJKDXWVKEXSIGW434HEMPTR5FX32KQLI4",
+   "memo_type": "none"
+  },
+  {
+   "hash": "6ebe4924478ff9ca8b8eb34ee0a783a692e55e8c170a1441212e1c72f6928981",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "100",
+   "operation_count": 1,
+   "source_account": "GCGGSHMK4QIHLUQFG57DEUOMWYIREKR3PIEWWJYZLPNFLSGWGSUHXZ7J",
+   "memo_type": "text",
+   "memo": "CDRY:MINT:TBILL-3M"
+  },
+  {
+   "hash": "c1b33a46ff230566a2c2bd7de732f5a064f0425bd1f586f9cacffbe6ad0f64ed",
+   "ledger": 6257223,
+   "created_at": "2026-12-15T04:42:48Z",
+   "successful": true,
+   "fee_charged": "600",
+   "operation_count": 6,
+   "source_account": "GASGOFE6WZH77QJ46OLLJKK4LQBAK4Q3K3S5GF77XAI3A7KRRDQAYMMQ",
+   "memo_type": "none"
+  },
+  {
+   "hash": "2785aa0e2d0e71df499a5fe01065d79f8a9b8b635bf8e360974da6e1c957ee24",
+   "ledger": 6257222,
+   "created_at": "2026-12-15T04:42:43Z",
+   "successful": true,
+   "fee_charged": "75940",
+   "operation_count": 1,
+   "source_account": "GDBXA45UBW2O3UH2RJOCOBXRGEMIP5745RQRINZZ2WHKECHHKKUWDOBH",
+   "memo_type": "none"
+  },
+  {
+   "hash": "fb1988781e3d7952dda9e577b63880999466a898978502aff45676431316f2be",
+   "ledger": 6257222,
+   "created_at": "2026-12-15T04:42:43Z",
+   "successful": true,
+   "fee_charged": "11931",
+   "operation_count": 1,
+   "source_account": "GC6IF33RVAUXNY6BYVVR53KHAHPH4O2BW2AAJGHONWJTQT6CXJTICH6F",
+   "memo_type": "none"
+  }
+ ]
+}

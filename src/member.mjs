@@ -1,0 +1,53 @@
+import { parseSpec, explainTx, SpecError } from './policy.mjs';
+import { deliverableOf } from './deliverable.mjs';
+
+const ZERO = '0x' + '00'.repeat(32);
+
+/**
+ * One committee member for one job. Reads the request from chain, re-runs the policy, accepts,
+ * waits for the submit, then votes. A transaction that cannot be read is retried until the window
+ * ends, and only then does the member abstain. It never sees the seller's bytes.
+ * @returns {Promise<'approved'|'rejected'|'abstained'|'refused'>}
+ */
+export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs = 2000 }) {
+  const cfg = await chain.getConfig(jobId);
+  let spec;
+  try {
+    spec = parseSpec(cfg.spec);
+  } catch (e) {
+    if (e instanceof SpecError) return 'refused';
+    throw e;
+  }
+  if (!cfg.committee.includes(member)) return 'refused';
+  const job0 = await chain.getJob(jobId);
+  if ((await chain.now()) >= job0.expiresAt) return 'abstained';
+  if (!cfg.accepted?.includes(member)) await chain.accept(jobId, member);
+
+  let job = await chain.getJob(jobId);
+  while (job.state === 'Funded') {
+    if ((await chain.now()) >= job.expiresAt) return 'abstained';
+    await sleep(pollMs);
+    job = await chain.getJob(jobId);
+  }
+  if (job.state !== 'Submitted') return 'abstained';
+
+  let tx = null;
+  for (;;) {
+    try {
+      tx = await fetchTx(spec.source, spec.tx_hash);
+    } catch {
+      tx = null;
+    }
+    if (tx) break;
+    const c = await chain.getConfig(jobId);
+    const now = await chain.now();
+    const windowOver = c.voteStart !== 0 && now > c.voteStart + c.voteWindow;
+    if (windowOver || now >= job.expiresAt) return 'abstained';
+    await sleep(pollMs);
+  }
+
+  const mine = deliverableOf(explainTx(spec, cfg.specHash, tx));
+  const approve = mine === job.workHash;
+  await chain.vote(jobId, member, approve, approve ? job.workHash : ZERO, mine);
+  return approve ? 'approved' : 'rejected';
+}
