@@ -160,7 +160,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --offline -p arl-evaluator` | 34 |
 | Router | `cargo test --offline -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --offline -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 103 |
+| Node | `npm test` | 105 |
 
 The Node suite includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -206,7 +206,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/cli.mjs | 79 |
 | src/deliverable.mjs | 9 |
 | src/demo.mjs | 8 |
-| src/deploy.mjs | 84 |
+| src/deploy.mjs | 94 |
 | src/evidence.mjs | 84 |
 | src/horizon.mjs | 10 |
 | src/jcs.mjs | 22 |
@@ -214,7 +214,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/loc.mjs | 24 |
 | src/member.mjs | 81 |
 | src/policy.mjs | 54 |
-| src/record-jobs.mjs | 169 |
+| src/record-jobs.mjs | 176 |
 | src/rpc-check.mjs | 16 |
 | src/rpc.mjs | 79 |
 | src/seller.mjs | 128 |
@@ -222,7 +222,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
 | src/verify.mjs | 104 |
-| test/adapters.test.mjs | 218 |
+| test/adapters.test.mjs | 235 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
 | test/docs.test.mjs | 41 |
@@ -231,11 +231,11 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 79 |
 | test/member.test.mjs | 94 |
-| test/record-jobs.test.mjs | 105 |
+| test/record-jobs.test.mjs | 123 |
 | test/seller.test.mjs | 143 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 93 |
-| total | 4117 |
+| total | 4169 |
 
 ## Future roadmap
 
