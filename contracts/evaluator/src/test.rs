@@ -553,6 +553,26 @@ fn configure_bounds() {
 }
 
 #[test]
+fn vote_window_is_bounded_and_the_max_is_accepted() {
+    let f = F::new(3);
+    let id = f.create();
+    let members: std::vec::Vec<Address> = (0..3).map(|_| Address::generate(&f.env)).collect();
+    let try_cfg = |w: u64| {
+        f.e().try_configure(
+            &id,
+            &Bytes::from_slice(&f.env, b""),
+            &h(&f.env, 7),
+            &Vec::from_slice(&f.env, &members),
+            &2,
+            &w,
+        )
+    };
+    assert_eq!(try_cfg(MAX_VOTE_WINDOW + 1), Err(Ok(Error::BadWindow)));
+    assert_eq!(try_cfg(u64::MAX), Err(Ok(Error::BadWindow)));
+    assert_eq!(try_cfg(MAX_VOTE_WINDOW), Ok(Ok(())));
+}
+
+#[test]
 fn configure_only_while_the_job_is_open() {
     let f = F::new(3);
     let id = f.create();

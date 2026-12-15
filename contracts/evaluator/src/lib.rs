@@ -11,6 +11,8 @@ use stellar_8183_interfaces::{Error as KernelError, Job, JobState};
 pub const SPEC_MAX: u32 = 512;
 pub const MIN_MEMBERS: u32 = 3;
 pub const MAX_MEMBERS: u32 = 7;
+/// Longest vote window in seconds (30 days). It also keeps `vote_start + vote_window` far from u64 overflow.
+pub const MAX_VOTE_WINDOW: u64 = 2_592_000;
 
 /// The part of the kernel this contract calls. Same names and ABI as stellar-8183.
 #[contractclient(name = "KernelClient")]
@@ -198,7 +200,7 @@ impl Evaluator {
         if threshold < 1 || threshold > n - 1 {
             return Err(Error::BadThreshold);
         }
-        if vote_window == 0 {
+        if vote_window == 0 || vote_window > MAX_VOTE_WINDOW {
             return Err(Error::BadWindow);
         }
         let cfg = Config {
