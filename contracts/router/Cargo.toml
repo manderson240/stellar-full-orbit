@@ -1,0 +1,20 @@
+[package]
+name = "arl-router"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk.workspace = true
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+arl-evaluator = { path = "../evaluator" }
+stellar-8183-commerce = { path = "../../vendor/stellar-8183/contracts/commerce" }
+stellar-8183-interfaces = { path = "../../vendor/stellar-8183/contracts/interfaces" }

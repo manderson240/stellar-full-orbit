@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/evaluator", "vendor/stellar-8183/contracts/interfaces", "vendor/stellar-8183/contracts/commerce", "vendor/stellar-8183/contracts/sla-hook", "vendor/stellar-8183/contracts/test-hooks"]
+members = ["contracts/evaluator", "contracts/router", "vendor/stellar-8183/contracts/interfaces", "vendor/stellar-8183/contracts/commerce", "vendor/stellar-8183/contracts/sla-hook", "vendor/stellar-8183/contracts/test-hooks"]
 
 [workspace.package]
 version = "0.1.0"

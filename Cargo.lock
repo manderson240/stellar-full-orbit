@@ -185,6 +185,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "arl-router"
+version = "0.1.0"
+dependencies = [
+ "arl-evaluator",
+ "soroban-sdk",
+ "stellar-8183-commerce",
+ "stellar-8183-interfaces",
+]
+
+[[package]]
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
