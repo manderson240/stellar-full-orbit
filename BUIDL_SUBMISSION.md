@@ -4,7 +4,7 @@
 **Track**: No theme, any Stellar build
 **Repository**: https://github.com/manderson240/stellar-full-orbit
 
-This is the text I paste into the DoraHacks build form, kept in the repo so it stays in step with the code. Status on 2026-12-15: nothing is deployed to testnet. Every on chain value is pending deploy.
+This is the text I paste into the DoraHacks build form, kept in the repo so it stays in step with the code. Status on 2026-12-15: deployed on Stellar testnet with five recorded jobs. A committee decides on chain whether the money is released, and `npm run verify` checks the jobs against the chain with no key.
 
 ## Form fields
 
@@ -32,8 +32,11 @@ Mike Anderson
 - GitHub: https://github.com/manderson240/stellar-full-orbit
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
 - Architecture diagram: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png
-- Demo video: optional, recorded after deploy, link pending
-- Contract ids and transaction hashes: pending deploy
+- Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4
+- Kernel contract: https://stellar.expert/explorer/testnet/contract/CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS
+- Evaluator contract: https://stellar.expert/explorer/testnet/contract/CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS
+- Router contract: https://stellar.expert/explorer/testnet/contract/CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2
+- Job table with open and settle transaction links: README.md, section Live on testnet
 
 ### Contact
 - Telegram: `manderson240`
@@ -62,22 +65,23 @@ Every number below comes from a command I ran on 2026-12-15.
 - `npm test` runs 105 Node tests.
 - `npm run check-vectors` prints "15 of 18 upstream vectors pass". The three it skips are the arbiter ruling vectors, which I did not build.
 - Mutation check: I changed the rejection rule to `rejections >= threshold` and 3 evaluator tests failed. I restored it and all 34 passed.
-- A judge can run `npm ci && npm test` and `npm run demo -- --offline --allow-fixture` with no key and no network.
-- Testnet evidence: pending deploy. Contract ids, wasm hashes, transaction hashes, fees and ledger times will be added to `docs/deployments.json` and the README after I deploy.
+- A judge can run `npm ci && npm test` with no key, and `npm run verify` with no key. On 2026-12-15 `npm run verify` exited 0 and printed `RESULT: 5 recorded jobs checked`, then five `live job N ... matches` lines read from the testnet RPC.
+- Testnet evidence: five jobs, outcomes completed, rejected, declined, expired and expired after a late submit. Ids, wasm hashes and transaction hashes are in `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. Fees are read from Horizon and listed in the README.
 
 ### Limits
 
-- Nothing is deployed yet. The RPC reader, the CLI signing adapter, the deploy script and the job recorder are written and tested with fakes, and have not run against deployed contracts.
+- `docs/jobs.json` lists open and settle transactions only. No vote transaction hash is recorded for any of the five jobs.
+- `npm run serve` has not been exercised against the deployed contracts.
 - Node tests run against `FakeChain`, an in-memory test double. It is not the contracts.
 - `docs/snapshot/fixture.json` is a fixture built by script. It is not a recorded testnet job.
 - No dispute layer, no bond and no member payment. `challengeWindow` and `bond` are "0", so a policy aware ARL client would refuse these terms.
 - A standard x402 client cannot pay this scheme. Only my buyer can.
-- The planned demo committee is three keys run by one person. It shows the protocol and is not an independent committee.
+- The committee in the five recorded jobs is three keys run by one person. It shows the protocol and is not an independent committee.
 - Market fit is interoperability only. The x402 proposal thread has no mention of Stellar and I have no customer.
 - Testnet only. Nothing is audited.
 
 ### Future roadmap
 
-- Deploy to testnet and record real jobs with their transaction hashes.
+- Record the vote transactions in `docs/jobs.json`.
 - Fold the provider approval into `router.open`.
 - Add a dispute layer with a challenge window and a bond.

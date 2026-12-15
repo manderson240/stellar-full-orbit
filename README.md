@@ -1,18 +1,53 @@
 # Stellar Full Orbit: a committee evaluator for ERC-8183 jobs on Soroban
 
-I built the part that stellar-8183 lists as a non-goal. A Soroban evaluator contract settles an ERC-8183 job only after a committee of 3 to 7 members has voted, and a router opens a funded job in one buyer signature. Around it sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller, a buyer, a committee member and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that three members re-run before the money moves.
+A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, and anyone can check the result with no key. I built the part that stellar-8183 lists as a non-goal: an evaluator contract that settles an ERC-8183 job only after the committee has voted, and a router that opens a funded job in one buyer signature. Five real testnet jobs cover every outcome, and `npm run verify` checks them against the chain. Around the contracts sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller, a buyer, a committee member and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that three members re-run before the money moves.
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) on Soroban, using the [Stellar developer docs](https://developers.stellar.org) toolchain (stellar CLI 30.0.1, soroban-sdk 30.0.0).
 
-Status on 2026-12-15: contracts and code are written and tested in the Soroban test environment. **Nothing is deployed to testnet yet.** Every on-chain value below reads "pending deploy". I will not write an id or a transaction hash here until it exists.
+Status on 2026-12-15: the contracts are deployed on Stellar testnet and five jobs are recorded. See Live on testnet.
 
 ![Architecture](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png)
+
+Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4
+
+## Live on testnet
+
+Deployed on Stellar testnet on 2026-12-15. A k-of-n committee decides on chain whether the money is released. Five real jobs cover every outcome: completed, rejected, declined, expired, and expired after a late submit. Anyone can check them against the chain with no key.
+
+| Contract | Id |
+| --- | --- |
+| Kernel (stellar-8183) | [CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS](https://stellar.expert/explorer/testnet/contract/CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS) |
+| Evaluator (committee) | [CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS](https://stellar.expert/explorer/testnet/contract/CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS) |
+| Router (one signature open) | [CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2](https://stellar.expert/explorer/testnet/contract/CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2) |
+
+The committee is 3 members with threshold 2. The price is 10000000 stroops of the native XLM contract.
+
+| Job | Outcome | Kernel state | Open tx | Settle tx | Fee open / settle (stroops) |
+| --- | --- | --- | --- | --- | --- |
+| 2 | completed | Completed | [a158f729](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f) | [5fb9eb7c](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) | 13849402 / 397579 |
+| 3 | rejected | Rejected | [187377ee](https://stellar.expert/explorer/testnet/tx/187377ee51b522fd81a260fb274b6618fbc3853a16036de5dd5fb9da21b47c2b) | [734560b7](https://stellar.expert/explorer/testnet/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) | 13791714 / 18845 |
+| 4 | declined | Rejected | [c3c4b078](https://stellar.expert/explorer/testnet/tx/c3c4b078a6c787e74c7dc28f8353031b48dfeae8b3b3d1c28f58735ca2d30432) | [92798962](https://stellar.expert/explorer/testnet/tx/927989621cf54cf40f2c218c7bad31b13593f7d2e0b2bc3a98599c9a7467aa0b) | 13790234 / 17039 |
+| 5 | expired | Expired | [5876e757](https://stellar.expert/explorer/testnet/tx/5876e7579a38228ee7eecfa86f92afd777092a81c2725b51fcc0c24640f8ba2f) | [828721c0](https://stellar.expert/explorer/testnet/tx/828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c) | 13788015 / 8472 |
+| 6 | expired-after-late-submit | Expired | [2576e7a9](https://stellar.expert/explorer/testnet/tx/2576e7a9d938e5f8a3a5ba5c473dd16a19cd2555e530fa73e7969972eb0f4e96) | [b1da5b1d](https://stellar.expert/explorer/testnet/tx/b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472) | 13798740 / 8489 |
+
+Fees are `fee_charged` from `https://horizon-testnet.stellar.org/transactions/<hash>`, read on 2026-12-15. Job 2 settled 55 seconds after its open transaction (16:10:33Z to 16:11:28Z) with a vote window of 3600 seconds, because approvals reached the threshold. Hashes, ids and outcomes are in `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`.
+
+Check it yourself, read only, no key. It replays the five recorded jobs and reads each one from the testnet RPC:
+
+```
+npm ci
+npm run verify
+```
+
+It exits 0 when all five match the chain. On 2026-12-15 it printed `RESULT: 5 recorded jobs checked` and five `live job N ... matches` lines.
+
+The explorer pages are a JavaScript app, so a plain request cannot confirm their content. The same ids answer as JSON at `https://api.stellar.expert/explorer/testnet/contract/<id>` and `/tx/<hash>`. The `wasm` field of the three contracts equals `kernelWasmHash`, `evaluatorWasmHash` and `routerWasmHash` in `docs/deployments.json`. An invalid id returns 400 and an unknown hash returns 404 there.
 
 ## For judges
 
 | Organizer criterion | Evidence | Where |
 | --- | --- | --- |
-| Working product (30) | Contracts build for wasm32v1-none on soroban-sdk 30.0.0. 34 evaluator tests, 5 router tests and the vendored kernel's own 27 tests pass. 15 of 18 upstream vectors pass offline, 3 out of scope. Testnet jobs: pending deploy | Tests, Real vs mock |
+| Working product (30) | Contracts build for wasm32v1-none on soroban-sdk 30.0.0. 34 evaluator tests, 5 router tests and the vendored kernel's own 27 tests pass. 15 of 18 upstream vectors pass offline, 3 out of scope. Five testnet jobs recorded and checked against the chain by `npm run verify` | Tests, Real vs mock |
 | Innovation (25) | A threshold committee evaluator on the stellar-8183 kernel, which lists threshold evaluators as a non-goal. No public Stellar implementation found by repo search on 2026-12-15 | Prior art |
 | Market fit (25) | Interoperability with an x402 scheme that is live on Base. No customer. Stated plainly | Market fit |
 | Code quality (20) | One pure `tally` function used by `vote` and `finalize`. Mutation check of the rejection rule. Vendored code kept unmodified in `vendor/`. New lines per file listed | Conformance, New lines of code |
@@ -22,14 +57,15 @@ Read-only commands a judge can paste today, none needs a key:
 ```
 npm ci && npm test
 npm run check-vectors
-npm run demo -- --offline --allow-fixture
+npm run verify
+npm run terms
 ```
 
-Chain getters will be listed here after deploy. Last read of live state: not yet, pending deploy.
+`npm run verify` and `npm run terms` read `docs/` and the public testnet RPC. Last read of live state: 2026-12-15, `npm run verify` exited 0.
 
 ## Quickstart
 
-Run the commands in How to run below. `npm test` is the one that matters first. Real output from this clone on 2026-12-15, no key and no network:
+Run the commands in How to run below. `npm test` is the one that matters first. Real output from this clone on 2026-12-15, no key:
 
 ```
 $ npm run check-vectors
@@ -56,28 +92,39 @@ pass         rejected-while-threshold-reachable   refused: threshold was still r
 15 of 18 upstream vectors pass, out of scope: reexec-overturned, overturned-without-ruling, ruling-flag-mismatch
 Settlement binding and committee decision checks are ported. Document schema checks (parseTask, parseProof, parsePolicy) are not.
 
-$ npm run demo -- --offline --allow-fixture
+$ npm run verify
 fixture.json: FIXTURE, not testnet evidence (3 jobs)
-  job fixture-1 completed deliverable matches  tally matches  settle tx pending deploy
-  job fixture-2 rejected  deliverable matches  tally matches  settle tx pending deploy
-  job fixture-3 declined  deliverable n/a      tally n/a      settle tx pending deploy
-RESULT: no recorded testnet job was verified (fixture only, pending deploy)
+  job fixture-1 completed                 deliverable matches  tally matches  settle tx none, fixture
+  job fixture-2 rejected                  deliverable matches  tally matches  settle tx none, fixture
+  job fixture-3 declined                  deliverable n/a      tally n/a      settle tx none, fixture
+testnet.json: recorded (5 jobs)
+  job 2 completed                 deliverable matches  tally matches  settle tx 5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048
+  job 3 rejected                  deliverable matches  tally matches  settle tx 734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0
+  job 4 declined                  deliverable n/a      tally n/a      settle tx 927989621cf54cf40f2c218c7bad31b13593f7d2e0b2bc3a98599c9a7467aa0b
+  job 5 expired                   deliverable n/a      tally n/a      settle tx 828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c
+  job 6 expired-after-late-submit deliverable matches  tally n/a      settle tx b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472
+RESULT: 5 recorded jobs checked
+  live job 2: kernel Completed, snapshot completed matches
+  live job 3: kernel Rejected, snapshot rejected matches
+  live job 4: kernel Rejected, snapshot declined matches
+  live job 5: kernel Expired, snapshot expired matches
+  live job 6: kernel Expired, snapshot expired-after-late-submit matches
 ```
 
 ## How to run
 
-Needs Node 22.13 or newer. Reading the demo needs no key, no network and no Rust.
+Needs Node 22.13 or newer. Reading the demo needs no key and no Rust.
 
 ```
 npm ci
 npm test
 npm run check-vectors
-npm run demo -- --offline --allow-fixture
-npm run verify -- --offline --allow-fixture
+npm run verify
+npm run demo
 npm run terms
 ```
 
-`npm run demo -- --offline` and `npm run verify -- --offline` read `docs/snapshot/`, which today holds one fixture file marked as a fixture. They print "no recorded testnet job was verified" and exit 3 until real jobs are recorded, so the commands above pass `--allow-fixture` to accept that. After deploy, `npm run deploy`, `npm run record-jobs`, `npm run verify` and `npm run demo` are in RUNBOOK.md. `npm run terms` refuses and says "pending deploy" until `docs/deployments.json` is filled in. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --offline --workspace`, and `stellar contract build` to build the wasm.
+`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --offline --workspace`, and `stellar contract build` to build the wasm.
 
 ## How it works
 
@@ -89,7 +136,7 @@ npm run terms
 
 The deliverable is `keccak256` of the RFC 8785 bytes of the result manifest. The buyer accepts a response body only if its keccak256 equals the work hash stored in the kernel.
 
-Data structures: one persistent `Cfg(job_id)` entry and one `Spec(job_id)` entry per job, found by key. Votes are bit masks over the committee order, so a double vote is one bit test. There is no list of jobs or users anywhere in storage, so no call's cost grows with past use. I have not measured fees yet: pending deploy.
+Data structures: one persistent `Cfg(job_id)` entry and one `Spec(job_id)` entry per job, found by key. Votes are bit masks over the committee order, so a double vote is one bit test. There is no list of jobs or users anywhere in storage, so no call's cost grows with past use. Fees read from Horizon are in Live on testnet.
 
 ## Conformance
 
@@ -108,23 +155,23 @@ The spec's own section 7 lists four limits.
 
 | Spec limit | Stellar answer | Proof |
 | --- | --- | --- |
-| Several transactions and gas for the client | `router.open` covers four kernel and evaluator calls under one buyer signature | In-env test `one_signature_covers_the_whole_open`. A testnet tx hash and fee: pending deploy |
+| Several transactions and gas for the client | `router.open` covers four kernel and evaluator calls under one buyer signature | In-env test `one_signature_covers_the_whole_open`. On testnet, job 2 opened in one transaction (`a158f729`, 1 operation, fee 13849402 stroops) |
 | Terms do not carry `asset` | `extra.asset` is the token contract id and the buyer checks it against `kernel.get_token()` | Buyer test `asset pin: extra.asset must equal kernel.get_token()` |
-| Committee acceptance is a transaction of its own | Unchanged here: `approve_committee` and each `accept` are separate calls. Folding the provider's approval into `router.open` is untested, pending deploy | none yet |
-| Settlement takes the vote window | Unchanged. Ledger times: pending deploy | none yet |
+| Committee acceptance is a transaction of its own | Unchanged here: `approve_committee` and each `accept` are separate calls. Folding the provider's approval into `router.open` is untested | none yet |
+| Settlement takes the vote window | Unchanged in principle. Job 2 settled 55 seconds after its open transaction because approvals reached the threshold. A job that nobody decides waits for the window | Ledgers 6265476 to 6265487 in `Live on testnet` |
 
 ## Real vs mock
 
 | Part | Status |
 | --- | --- |
-| Evaluator and router contracts | Real code, run in the Soroban test environment against the real vendored kernel. Not deployed. |
-| Kernel | Real stellar-8183 source, unmodified, built on soroban-sdk 30.0.0 |
+| Evaluator and router contracts | Real code, run in the Soroban test environment against the real vendored kernel, and deployed to testnet on 2026-12-15. |
+| Kernel | Real stellar-8183 source, unmodified, built on soroban-sdk 30.0.0 and deployed to testnet |
 | Node tests for seller, buyer and member | Run against `FakeChain`, an in-memory test double in `test/helpers.mjs`. It is not the contracts. |
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
-| `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. |
-| Live RPC reads (`src/rpc.mjs`) | Written. `npm run rpc-check` ran against the public testnet RPC on 2026-12-15: ledger time, the native XLM contract symbol, and the wasm hash of a public contract from a neighbour project. Reads of this build's own contracts: pending deploy |
-| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs`, `npm run serve` | Written and tested with a fake runner that records the commands. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. Not run against deployed contracts: pending deploy. Steps and expected output are in RUNBOOK.md |
-| Committee in the planned demo | 3 keys run by one person. It is a protocol demonstration, not an independent committee |
+| `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
+| Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel on the public testnet RPC and compares state and work hash with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
+| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran once against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. `npm run serve` has not been exercised against the deployed contracts. |
+| Committee in the five recorded jobs | 3 keys run by one person. It is a protocol demonstration, not an independent committee |
 
 ## Prior art
 
@@ -178,7 +225,9 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - `npm run check-vectors` does not port the document schema checks.
 - `configure` refuses a vote window above 2592000 seconds (30 days), and the seller refuses a job whose on chain `voteWindow` differs from the terms.
 - Testnet only. Nothing is audited.
-- Measured fees, ledger times and the testnet job table: pending deploy.
+- `docs/jobs.json` lists open and settle transactions only. `voteTxs` is empty for all five jobs, so no vote transaction is linked here. Approval and rejection counts are read from the evaluator contract.
+- The five jobs start at job id 2. Job 1 on the kernel is not one of them. On 2026-12-15 the kernel showed job 1 as Funded with no work hash and an expiry of 2026-12-16 15:56:28Z. It is not evidence and I make no claim about it.
+- The explorer pages cannot be confirmed by a plain request, see Live on testnet.
 
 ## Integrity checklist
 
@@ -186,7 +235,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - Vector file pin: sha256 `cb57bd0f70a3fc74dc52159e69ab0d191877dbc411e12ccc90ece952d1525a2f`, checked by `npm run check-vectors` and a test.
 - First commit time: `git log --reverse --format=%cI | head -1`.
 - No secrets: `git grep -nE 'S[A-Z2-7]{55}'` returns nothing.
-- Deployed ids, wasm hashes and transaction hashes: pending deploy.
+- Deployed ids, wasm hashes and transaction hashes: `docs/deployments.json`, `docs/jobs.json`, and the table in Live on testnet. The `wasm` field of each contract on the explorer API equals the hash in `docs/deployments.json`.
 - Node packages are installed at exact versions from `package-lock.json`.
 
 ## New lines of code
@@ -225,7 +274,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/adapters.test.mjs | 236 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
-| test/docs.test.mjs | 41 |
+| test/docs.test.mjs | 44 |
 | test/hash.test.mjs | 40 |
 | test/helpers.mjs | 98 |
 | test/job-header.test.mjs | 33 |
@@ -235,11 +284,11 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/seller.test.mjs | 143 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 97 |
-| total | 4186 |
+| total | 4189 |
 
 ## Future roadmap
 
-- Deploy to testnet and record real jobs with their transaction hashes.
+- Record the vote transactions in `docs/jobs.json` next to the open and settle hashes.
 - Fold the provider approval into `router.open`.
 - Add a dispute layer with a challenge window and a bond.
 
@@ -247,8 +296,8 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
 - Public repo with this README, How to run and the honesty sections above.
-- Contract ids and transaction hashes: pending deploy.
-- Demo video: optional, recorded after deploy, link pending.
+- Contract ids and transaction hashes: Live on testnet above.
+- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 155 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
 
 ## License
 

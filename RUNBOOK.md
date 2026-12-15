@@ -1,6 +1,6 @@
 # Runbook: from keys to recorded testnet jobs
 
-Run these in a terminal in this folder. Every command below is written and tested against a fake runner and a recorded RPC shape. None has run against the deployed contracts yet, so the "expected" lines are what the code prints, not a captured run. I will replace them with the real output after the first run.
+Run these in a terminal in this folder. This is how the deployment on 2026-12-15 was made, and how to repeat it with your own keys. The deployed ids and the five recorded jobs are in `docs/`. To only check them, run `npm run verify`, which needs no key. The "expected" lines for steps 3 and 4 describe what the code prints. Only step 5 was re-run and captured on 2026-12-15.
 
 ## 0. What you need
 
@@ -76,8 +76,8 @@ Expected: `seller listening on http://127.0.0.1:8402/explain`. A request with no
 
 ## 7. Then
 
-Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json` and `docs/snapshot/testnet.json` by name. Tell me, and I replace every "pending deploy" in the README and the BUIDL file with the ids and hashes from those files, and re-run the checks.
+Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json` and `docs/snapshot/testnet.json` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files.
 
 ## If a CLI call fails
 
-Three details of `stellar contract invoke` could not be checked without a key: the argument flag names (written as `--job_id`, `--work_hash`), the empty `--opt ''` for the kernel `submit`, and the line that carries the transaction hash on stderr. The failure message includes the CLI's own error text. Send me that text and the command line, and I fix the adapter in `src/cli.mjs`.
+The deploy and the five jobs on 2026-12-15 went through this adapter, so the flag names, the empty `--opt ''` and the transaction hash line worked with stellar CLI 30.0.1. If a call fails on your run, the failure message includes the CLI's own error text. Check it against `src/cli.mjs`.
