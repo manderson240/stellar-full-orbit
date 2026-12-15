@@ -13,7 +13,11 @@
     "terms": "node src/terms-cli.mjs",
     "verify": "node src/verify.mjs",
     "demo": "node src/demo.mjs",
-    "loc": "node src/loc.mjs"
+    "loc": "node src/loc.mjs",
+    "deploy": "node src/deploy.mjs",
+    "record-jobs": "node src/record-jobs.mjs",
+    "serve": "node src/serve.mjs",
+    "rpc-check": "node src/rpc-check.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",
