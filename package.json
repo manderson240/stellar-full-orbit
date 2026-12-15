@@ -12,7 +12,8 @@
     "check-vectors": "node src/check-vectors.mjs",
     "terms": "node src/terms-cli.mjs",
     "verify": "node src/verify.mjs",
-    "demo": "node src/demo.mjs"
+    "demo": "node src/demo.mjs",
+    "loc": "node src/loc.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",
