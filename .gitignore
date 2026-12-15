@@ -1,2 +1,10 @@
 target/
 **/test_snapshots/
+node_modules/
+.env*
+.npmrc
+.yarnrc*
+yarn.lock
+pnpm-lock.yaml
+bunfig.toml
+.gitmodules
