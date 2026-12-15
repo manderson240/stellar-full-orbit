@@ -1,17 +1,8 @@
 import { fileURLToPath } from 'node:url';
-import { loadSnapshots, report } from './verify.mjs';
+import { main as verify } from './verify.mjs';
 
-// Replays the recorded jobs from docs/snapshot/ with no key and no network, then checks them.
-export function main(argv = process.argv.slice(2)) {
-  if (argv.includes('--live')) {
-    console.error('--live needs funded keys and deployed contracts. Status: pending deploy.');
-    return 2;
-  }
-  if (!argv.includes('--offline')) {
-    console.error('Reading chain state live is not wired yet. Status: pending deploy. Run with --offline.');
-    return 2;
-  }
-  return report(loadSnapshots()) === 0 ? 0 : 1;
-}
+// Replays the recorded jobs from docs/snapshot/ and checks them. With no --offline it also reads the
+// kernel on testnet. It takes the same flags and gives the same exit codes as verify.
+export const main = (argv = process.argv.slice(2), deps) => verify(argv, deps);
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main());
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(await main());

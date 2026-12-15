@@ -54,14 +54,51 @@ export function report(snaps, log = console.log) {
   return bad;
 }
 
-export function main(argv = process.argv.slice(2)) {
-  if (!argv.includes('--offline')) {
-    console.error('Live verify needs deployed ids and a reachable RPC. Status: pending deploy. Use --offline to read docs/snapshot/.');
-    return 2;
+const KERNEL_STATE = { completed: 'Completed', rejected: 'Rejected', declined: 'Rejected', expired: 'Expired', 'expired-after-late-submit': 'Expired' };
+
+/** Recorded (non fixture) jobs only, as [snapshot, job] pairs. */
+export const recordedJobs = (snaps) => snaps.filter(({ snap }) => !snap.fixture).flatMap(({ snap }) => snap.jobs.map((j) => [snap, j]));
+
+/** Reads each recorded job from the kernel and compares state and work hash with the snapshot. Returns the problem count. */
+export async function checkLive(snaps, reader, log = console.log) {
+  let bad = 0;
+  for (const [, j] of recordedJobs(snaps)) {
+    const job = await reader.getJob(j.jobId);
+    const want = KERNEL_STATE[j.outcome];
+    const ok = job.state === want && (j.workHash ?? null) === (job.workHash ?? null);
+    log(`  live job ${j.jobId}: kernel ${job.state}, snapshot ${j.outcome} ${ok ? 'matches' : 'MISMATCH'}`);
+    if (!ok) bad += 1;
   }
-  const snaps = loadSnapshots();
-  if (snaps.length === 0) { console.error('docs/snapshot/ holds no snapshot'); return 1; }
-  return report(snaps) === 0 ? 0 : 1;
+  return bad;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main());
+const DEPLOYMENTS = join(ROOT, 'docs', 'deployments.json');
+
+/**
+ * Exit codes: 0 checked, 1 a problem, 2 not deployed yet, 3 only the fixture was checked.
+ * `--offline` reads docs/snapshot/ only. Without it the kernel is read from the public RPC as well.
+ * `--allow-fixture` (with `--offline`) accepts a run that checked nothing but the fixture.
+ */
+export async function main(argv = process.argv.slice(2), { createReader: make } = {}) {
+  const offline = argv.includes('--offline');
+  const snaps = loadSnapshots();
+  if (snaps.length === 0) { console.error('docs/snapshot/ holds no snapshot'); return 1; }
+  let bad = report(snaps);
+  const recorded = recordedJobs(snaps).length;
+  if (!offline) {
+    const d = JSON.parse(readFileSync(DEPLOYMENTS, 'utf8'));
+    if (d.jobs === null || d.evaluator === null) {
+      console.error('Live verify needs deployed ids. Status: pending deploy. Use --offline --allow-fixture to read the fixture.');
+      return 2;
+    }
+    if (recorded === 0) { console.error('docs/snapshot/ holds no recorded job to check against the chain.'); return 3; }
+    const reader = (make ?? (await import('./rpc.mjs')).createReader)({ kernel: d.jobs, evaluator: d.evaluator });
+    bad += await checkLive(snaps, reader);
+  } else if (recorded === 0 && !argv.includes('--allow-fixture')) {
+    console.error('Only the fixture was checked, so nothing here is testnet evidence. Pass --allow-fixture to accept that.');
+    return 3;
+  }
+  return bad === 0 ? 0 : 1;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(await main());

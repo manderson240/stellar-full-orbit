@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { verifySnapshot, loadSnapshots, report, tally, main as verifyMain } from '../src/verify.mjs';
+import { verifySnapshot, loadSnapshots, report, tally, checkLive, main as verifyMain } from '../src/verify.mjs';
 import { main as demoMain } from '../src/demo.mjs';
 import { main as termsMain } from '../src/terms-cli.mjs';
 import { IDS, acct } from './helpers.mjs';
@@ -47,16 +47,25 @@ test('tally is the upstream rule', () => {
   assert.equal(tally(3, 2, 2, 0), 'completed');
 });
 
-test('exit codes: offline works, live is not wired and says pending deploy', () => {
+test('exit codes: fixture only is 3 unless allowed, live without deployment is 2', async () => {
   const e = console.error; const l = console.log;
   console.error = quiet; console.log = quiet;
   try {
-    assert.equal(verifyMain(['--offline']), 0);
-    assert.equal(verifyMain([]), 2);
-    assert.equal(demoMain(['--offline']), 0);
-    assert.equal(demoMain(['--live']), 2);
-    assert.equal(demoMain([]), 2);
+    assert.equal(await verifyMain(['--offline']), 3);
+    assert.equal(await verifyMain(['--offline', '--allow-fixture']), 0);
+    assert.equal(await verifyMain([]), 2);
+    assert.equal(await demoMain(['--offline']), 3);
+    assert.equal(await demoMain(['--offline', '--allow-fixture']), 0);
   } finally { console.error = e; console.log = l; }
+});
+
+test('checkLive compares kernel state and work hash with each recorded job', async () => {
+  const snap = { jobs: [{ jobId: '4', outcome: 'completed', workHash: '0x' + 'aa'.repeat(32) }, { jobId: '5', outcome: 'expired', workHash: null }] };
+  const reader = (state, workHash) => ({ getJob: async () => ({ state, workHash }) });
+  const snaps = [{ file: 't.json', snap }];
+  assert.equal(await checkLive(snaps, { getJob: async (id) => ({ state: id === '4' ? 'Completed' : 'Expired', workHash: id === '4' ? '0x' + 'aa'.repeat(32) : null }) }, quiet), 0);
+  assert.equal(await checkLive(snaps, reader('Funded', null), quiet), 2);
+  assert.equal(await checkLive([{ file: 'f.json', snap: { fixture: true, jobs: snap.jobs } }], reader('Funded', null), quiet), 0, 'a fixture is never read from chain');
 });
 
 test('npm run terms refuses while deployments are pending and invents nothing', () => {
