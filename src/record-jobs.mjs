@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { buildTerms } from './terms.mjs';
@@ -12,6 +12,7 @@ import { specBytes, parseSpec, explainTx } from './policy.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SNAPSHOT = 'docs/snapshot/testnet.json';
+const KINDS = ['approved', 'rejected', 'declined', 'expired', 'late-submit'];
 const SHORT_EXPIRY = 150; // seconds, for the two jobs that must pass their expiry
 
 /**
@@ -20,13 +21,34 @@ const SHORT_EXPIRY = 150; // seconds, for the two jobs that must pass their expi
  *   refund race (submit near expiry, claim_refund wins, a late vote and a late finalize both fail).
  * `chain` is the object from chain.mjs. Each job is written to disk as soon as it ends.
  */
-export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.log, root = ROOT, listen = (app) => app.listen(0) }) {
+/** True only when `f` throws and the error text names the expected contract error. Else false with the raw text. */
+async function refusedWith(f, expected) {
+  try {
+    await f();
+    return { ok: false, error: 'the call succeeded' };
+  } catch (e) {
+    const error = String(e.message ?? e).slice(0, 300);
+    return { ok: expected.test(error), error };
+  }
+}
+
+export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.log, root = ROOT, listen = (app) => app.listen(0), resume = false }) {
   const spec = specBytes(JSON.parse(readFileSync(`${root}docs/spec.json`, 'utf8')));
   if (toHex(keccak256(spec)) !== d.specHash) throw new Error('docs/spec.json does not hash to specHash in docs/deployments.json');
   const terms = buildTerms(d);
   const [m1, m2] = d.committee;
-  const recorded = [];
-  const snapJobs = [];
+  let recorded = [];
+  let snapJobs = [];
+  const jobsPath = `${root}docs/jobs.json`;
+  if (existsSync(jobsPath)) {
+    const prior = JSON.parse(readFileSync(jobsPath, 'utf8')).jobs ?? [];
+    if (prior.length > 0 && !resume) throw new Error(`docs/jobs.json already holds ${prior.length} jobs. Refusing to overwrite them. Pass --resume to add the missing kinds.`);
+    if (prior.length > 0) {
+      recorded = prior;
+      snapJobs = JSON.parse(readFileSync(`${root}${SNAPSHOT}`, 'utf8')).jobs;
+    }
+  }
+  const done = (kind) => recorded.some((j) => j.kind === kind);
 
   const open = async (label, expiresIn) => {
     const expiresAt = (await chain.now()) + Number(expiresIn);
@@ -44,21 +66,21 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
     const tx = await fetchTx(specDoc.source, specDoc.tx_hash);
     return explainTx(specDoc, d.specHash, tx);
   };
-  const finish = async (o, { outcome, manifest = null, voteTxs = [], settleTx, notes }) => {
+  const finish = async (o, { kind, outcome, manifest = null, voteTxs = [], settleTx, notes }) => {
     const [job, cfg] = [await chain.getJob(o.jobId), await chain.getConfig(o.jobId)];
-    recorded.push({ jobId: o.jobId, outcome, kernelState: job.state, openTx: o.openTx, voteTxs, settleTx, snapshot: SNAPSHOT, ...(notes ? { notes } : {}) });
+    recorded.push({ kind, jobId: o.jobId, outcome, kernelState: job.state, openTx: o.openTx, voteTxs, settleTx, snapshot: SNAPSHOT, ...(notes ? { notes } : {}) });
     snapJobs.push({
       jobId: o.jobId, outcome, workHash: job.workHash, manifest, committeeSize: cfg.committee.length, threshold: cfg.threshold,
       approvals: cfg.approvals, rejections: cfg.rejections, settleTx,
     });
     mkdirSync(dirname(`${root}${SNAPSHOT}`), { recursive: true });
-    writeFileSync(`${root}docs/jobs.json`, JSON.stringify({ schema: 1, status: 'recorded', network: d.network, kernel: d.jobs, evaluator: d.evaluator, jobs: recorded }, null, 2) + '\n');
+    writeFileSync(`${root}docs/jobs.json`, JSON.stringify({ schema: 1, status: recorded.length === KINDS.length ? 'recorded' : 'partial', network: d.network, kernel: d.jobs, evaluator: d.evaluator, jobs: recorded }, null, 2) + '\n');
     writeFileSync(`${root}${SNAPSHOT}`, JSON.stringify({ network: d.network, kernel: d.jobs, evaluator: d.evaluator, jobs: snapJobs }, null, 2) + '\n');
     log(`${o.jobId}: ${outcome}, kernel state ${job.state}`);
   };
 
   // 1. approved: the real seller answers, two members approve, the keeper finalizes.
-  {
+  if (!done('approved')) {
     const o = await open('approved', d.expiresIn);
     const seller = createSeller({ terms, chain, fetchTx });
     const server = listen(seller.app);
@@ -73,11 +95,11 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
       server.close();
     }
     const k = await runKeeper({ chain, jobId: o.jobId });
-    await finish(o, { outcome: 'completed', manifest, settleTx: k.txHash });
+    await finish(o, { kind: 'approved', outcome: 'completed', manifest, settleTx: k.txHash });
   }
 
   // 2. rejected: the provider submits the hash of a wrong manifest, honest members reject.
-  {
+  if (!done('rejected')) {
     const o = await open('rejected', d.expiresIn);
     await chain.approveCommittee(o.jobId);
     const wrong = { ...(await honest()), fee_charged: '1' };
@@ -86,26 +108,26 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
     await chain.submit(o.jobId, deliverableOf(wrong));
     await Promise.all(memberRuns);
     const k = await runKeeper({ chain, jobId: o.jobId });
-    await finish(o, { outcome: 'rejected', manifest: wrong, settleTx: k.txHash });
+    await finish(o, { kind: 'rejected', outcome: 'rejected', manifest: wrong, settleTx: k.txHash });
   }
 
   // 3. declined: the provider refuses a funded job and the client is refunded at once.
-  {
+  if (!done('declined')) {
     const o = await open('declined', d.expiresIn);
     const r = await chain.decline(o.jobId);
-    await finish(o, { outcome: 'declined', settleTx: r.txHash });
+    await finish(o, { kind: 'declined', outcome: 'declined', settleTx: r.txHash });
   }
 
   // 4. expired: nobody acts, anyone claims the refund after expiry.
-  {
+  if (!done('expired')) {
     const o = await open('expired', SHORT_EXPIRY);
     await sleepUntil(o.expiresAt);
     const r = await chain.claimRefund(o.jobId);
-    await finish(o, { outcome: 'expired', settleTx: r.txHash });
+    await finish(o, { kind: 'expired', outcome: 'expired', settleTx: r.txHash });
   }
 
   // 5. late submit refund race: the provider submits close to expiry, claim_refund wins.
-  {
+  if (!done('late-submit')) {
     const o = await open('late-submit', SHORT_EXPIRY);
     await chain.approveCommittee(o.jobId);
     await chain.accept(o.jobId, m1);
@@ -113,22 +135,29 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
     const manifest = await honest();
     await chain.submit(o.jobId, deliverableOf(manifest));
     await sleepUntil(o.expiresAt);
+    // After expiry and before the refund the job is still Submitted, so the contract answers Expired.
+    const lateVote = await refusedWith(() => chain.vote(o.jobId, m1, true, deliverableOf(manifest), deliverableOf(manifest)), /\bExpired\b|Contract, #18\b/);
     const refund = await chain.claimRefund(o.jobId);
-    const refused = async (f) => { try { await f(); return false; } catch { return true; } };
-    const lateVoteRefused = await refused(() => chain.vote(o.jobId, m1, true, deliverableOf(manifest), deliverableOf(manifest)));
-    const lateFinalizeRefused = await refused(() => chain.finalize(o.jobId));
-    await finish(o, { outcome: 'expired-after-late-submit', manifest, settleTx: refund.txHash, notes: { lateVoteRefused, lateFinalizeRefused } });
+    // After the refund the kernel state is Expired, so finalize answers BadState.
+    const lateFinalize = await refusedWith(() => chain.finalize(o.jobId), /\bBadState\b|Contract, #3\b/);
+    await finish(o, {
+      kind: 'late-submit', outcome: 'expired-after-late-submit', manifest, settleTx: refund.txHash,
+      notes: {
+        lateVoteRefused: lateVote.ok, lateFinalizeRefused: lateFinalize.ok,
+        ...(lateVote.ok ? {} : { lateVoteError: lateVote.error }), ...(lateFinalize.ok ? {} : { lateFinalizeError: lateFinalize.error }),
+      },
+    });
   }
   return { recorded, snapJobs };
 }
 
-export async function main() {
+export async function main(argv = process.argv.slice(2)) {
   const d = JSON.parse(readFileSync(`${ROOT}docs/deployments.json`, 'utf8'));
   if (d.jobs === null) { console.error('pending deploy: run npm run deploy first.'); return 1; }
   const { liveChain } = await import('./serve.mjs');
   const { chain } = liveChain(d);
   try {
-    await recordJobs({ chain, d });
+    await recordJobs({ chain, d, resume: argv.includes('--resume') });
   } catch (e) {
     console.error(`record-jobs stopped: ${e.message}`);
     return 1;

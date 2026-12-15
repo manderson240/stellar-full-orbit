@@ -50,7 +50,7 @@ export class FakeChain {
   async decline() { this.log.push('decline'); this.job.state = 'Rejected'; return { txHash: 'decline-tx' }; }
   async vote(_id, m, approve, deliverable) {
     this.log.push(`vote ${approve}`);
-    if (this.t >= this.job.expiresAt) throw new Error('vote refused after expiry');
+    if (this.t >= this.job.expiresAt) throw new Error('Error(Contract, #18) Expired');
     this.votes.push({ m, approve, deliverable });
     if (approve) this.cfg.approvals = (this.cfg.approvals ?? 0) + 1;
     else this.cfg.rejections = (this.cfg.rejections ?? 0) + 1;
@@ -67,12 +67,13 @@ export class FakeChain {
   }
   async finalize() {
     this.log.push('finalize');
-    if (this.cfg.settled || this.job.state !== 'Submitted') throw new Error('finalize refused');
+    if (this.job.state !== 'Submitted') throw new Error('Error(Contract, #3) BadState');
+    if (this.cfg.settled) throw new Error('Error(Contract, #20) Settled');
     const { approvals, rejections, committee, threshold } = this.cfg;
     if (approvals >= threshold) this.job.state = 'Completed';
     else if (rejections > committee.length - threshold) this.job.state = 'Rejected';
     else if (this.cfg.voteStart !== 0 && this.t > this.cfg.voteStart + this.cfg.voteWindow) this.job.state = 'Rejected';
-    else throw new Error('not decided');
+    else throw new Error('Error(Contract, #19) NotDecided');
     this.cfg.settled = true;
     return { txHash: 'finalize-tx' };
   }

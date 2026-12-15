@@ -56,3 +56,50 @@ test('a spec.json that does not hash to specHash stops the recorder before any c
   await assert.rejects(recordJobs({ chain, d: { ...d, specHash: '0x' + '00'.repeat(32) }, fetchTx: async () => tx, log: () => {}, root }), /does not hash/);
   assert.deepEqual(chain.log, []);
 });
+
+const quiet = { log: () => {} };
+const jobsFile = (root) => JSON.parse(readFileSync(`${root}docs/jobs.json`, 'utf8'));
+
+test('jobs.json says partial until all five exist, and a rerun refuses to overwrite it', async () => {
+  const { root, d } = setup();
+  const chain = new FakeChain();
+  chain.decline = async () => { throw new Error('rpc down'); };
+  await assert.rejects(recordJobs({ chain, d, fetchTx: async () => tx, root, ...quiet }), /rpc down/);
+  const partial = jobsFile(root);
+  assert.equal(partial.status, 'partial');
+  assert.deepEqual(partial.jobs.map((j) => j.kind), ['approved', 'rejected']);
+  await assert.rejects(recordJobs({ chain: new FakeChain(), d, fetchTx: async () => tx, root, ...quiet }), /already holds 2 jobs.*--resume/);
+  assert.equal(jobsFile(root).jobs.length, 2, 'nothing was overwritten');
+});
+
+test('--resume appends the missing kinds, keeps the earlier ids, and ends recorded', async () => {
+  const { root, d } = setup();
+  const broken = new FakeChain();
+  broken.decline = async () => { throw new Error('rpc down'); };
+  await assert.rejects(recordJobs({ chain: broken, d, fetchTx: async () => tx, root, ...quiet }));
+  const before = jobsFile(root).jobs;
+  const chain = new FakeChain();
+  await recordJobs({ chain, d, fetchTx: async () => tx, root, resume: true, ...quiet });
+  const after = jobsFile(root);
+  assert.equal(after.status, 'recorded');
+  assert.deepEqual(after.jobs.map((j) => j.kind), ['approved', 'rejected', 'declined', 'expired', 'late-submit']);
+  assert.deepEqual(after.jobs.slice(0, 2), before, 'earlier entries are untouched');
+  assert.equal(chain.log.filter((l) => l === 'open').length, 3, 'only the three missing kinds ran');
+  const snap = JSON.parse(readFileSync(`${root}docs/snapshot/testnet.json`, 'utf8'));
+  assert.equal(snap.jobs.length, 5);
+});
+
+test('late vote and late finalize count as refused only when the error names the contract error', async () => {
+  const { root, d } = setup();
+  const chain = new FakeChain();
+  const real = chain.finalize.bind(chain);
+  chain.finalize = async (id) => {
+    if (chain.job.state === 'Expired') throw new Error('rpc connection reset');
+    return real(id);
+  };
+  const { recorded } = await recordJobs({ chain, d, fetchTx: async () => tx, root, ...quiet });
+  const n = recorded[4].notes;
+  assert.equal(n.lateVoteRefused, true, 'the fake vote error is Expired, number 18');
+  assert.equal(n.lateFinalizeRefused, false, 'a broken connection is not a contract refusal');
+  assert.match(n.lateFinalizeError, /connection reset/);
+});
