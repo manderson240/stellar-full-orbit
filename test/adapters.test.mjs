@@ -63,7 +63,7 @@ test('cli: each write uses the right contract and alias, a member signs as its o
   assert.deepEqual(row(5), [IDS.evaluator, 'sfo-admin', 'finalize']);
   assert.deepEqual(row(6), [IDS.kernel, 'sfo-admin', 'claim_refund']);
   assert.equal(calls[1][calls[1].indexOf('--approve') + 1], 'true');
-  assert.equal(calls[2][calls[2].indexOf('--opt') + 1], '');
+  assert.equal(calls[2][calls[2].indexOf('--opt') + 1], '""');
   // every member signs as its own alias, so a "vote as sfo-m1 for everyone" mistake is caught
   for (const [n, alias] of [[13, 'sfo-m1'], [14, 'sfo-m2'], [15, 'sfo-m3']]) {
     calls.length = 0;

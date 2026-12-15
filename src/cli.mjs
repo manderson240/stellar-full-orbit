@@ -71,7 +71,7 @@ export function createCli({ run = runStellar, network = 'testnet', kernel, evalu
     vote: async (id, member, approve, deliverable, evidence) =>
       send(evaluator, aliasFor(member), 'vote', ['--job_id', String(id), '--member', member, '--approve', String(approve),
         '--deliverable', strip0x(deliverable), '--evidence', strip0x(evidence)]),
-    submit: async (id, hash) => send(kernel, accounts.seller, 'submit', ['--id', String(id), '--work_hash', strip0x(hash), '--opt', '']),
+    submit: async (id, hash) => send(kernel, accounts.seller, 'submit', ['--id', String(id), '--work_hash', strip0x(hash), '--opt', '""']),
     decline: async (id) => send(evaluator, accounts.seller, 'decline', ['--job_id', String(id)]),
     finalize: async (id) => send(evaluator, accounts.admin, 'finalize', ['--job_id', String(id)]),
     claimRefund: async (id) => send(kernel, accounts.admin, 'claim_refund', ['--id', String(id)]),
