@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "status": "pending deploy",
+  "network": "stellar:testnet",
+  "note": "Empty until the testnet jobs are recorded. Every entry will carry a job id, outcome, tx hashes read from stellar.expert, and the path of its snapshot.",
+  "job_fields": ["jobId", "outcome", "openTx", "voteTxs", "settleTx", "snapshot"],
+  "jobs": []
+}

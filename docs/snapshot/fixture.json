@@ -1,0 +1,66 @@
+{
+ "fixture": true,
+ "note": "FIXTURE built from public testnet transactions by a script. Not a recorded testnet job. Ids and hashes of contracts and settlements are pending deploy.",
+ "network": "stellar:testnet",
+ "kernel": null,
+ "evaluator": null,
+ "jobs": [
+  {
+   "jobId": "fixture-1",
+   "outcome": "completed",
+   "workHash": "0x8c334722325cce49c67c6a833e5b37ed068e8febf0c6d5531aebafe2df6541af",
+   "manifest": {
+    "version": "arl-explain/1",
+    "spec_hash": "0xabababababababababababababababababababababababababababababababab",
+    "tx_hash": "013d3b96728ce4ad59fc266b8561321dd4ac2473fb08150b158727a393e64df5",
+    "ledger": 6257223,
+    "created_at": "2026-12-15T04:42:48Z",
+    "successful": true,
+    "fee_charged": "11961",
+    "operation_count": 1,
+    "source_account": "GCLWKHHHGBOYXMTSFBJNGCFEWIQ4NZWAGZR6GPB4NLMSLBYW4UP3N4SQ",
+    "memo_type": "none",
+    "memo": null
+   },
+   "committeeSize": 3,
+   "threshold": 2,
+   "approvals": 2,
+   "rejections": 0,
+   "settleTx": null
+  },
+  {
+   "jobId": "fixture-2",
+   "outcome": "rejected",
+   "workHash": "0xd2c5ec1220b30c8fc953413745fa8daf37c4dafb6aad13ab0b70084724252e90",
+   "manifest": {
+    "version": "arl-explain/1",
+    "spec_hash": "0xabababababababababababababababababababababababababababababababab",
+    "tx_hash": "c1b231840e6d6d7c37fe4d769389171b336e1303b31798eb290d5744fd39f1d4",
+    "ledger": 6257223,
+    "created_at": "2026-12-15T04:42:48Z",
+    "successful": true,
+    "fee_charged": "3499",
+    "operation_count": 1,
+    "source_account": "GALCIR6XD26PPS4GU5BECQBQEJ272RJTHXL2PRCOEZFDUEPYQ5BJOBAU",
+    "memo_type": "none",
+    "memo": null
+   },
+   "committeeSize": 3,
+   "threshold": 2,
+   "approvals": 0,
+   "rejections": 2,
+   "settleTx": null
+  },
+  {
+   "jobId": "fixture-3",
+   "outcome": "declined",
+   "workHash": null,
+   "manifest": null,
+   "committeeSize": 3,
+   "threshold": 2,
+   "approvals": 0,
+   "rejections": 0,
+   "settleTx": null
+  }
+ ]
+}
