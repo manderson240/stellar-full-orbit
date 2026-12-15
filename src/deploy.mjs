@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runStellar, ALIASES, ACCOUNTS } from './cli.mjs';
 import { createReader } from './rpc.mjs';
@@ -21,7 +21,7 @@ export class DeployError extends Error {
  * Builds and deploys the three contracts, then fills docs/deployments.json and writes docs/spec.json.
  * It refuses to run over a filled deployments.json, and it stops first if an alias is missing.
  */
-export async function deploy({ run = runStellar, reader, log = console.log, deploymentsPath = `${ROOT}docs/deployments.json`, specPath = `${ROOT}docs/spec.json`, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function deploy({ run = runStellar, reader, log = console.log, deploymentsPath = `${ROOT}docs/deployments.json`, specPath = `${ROOT}docs/spec.json`, partialPath = `${ROOT}docs/deploy.partial.json`, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const d = JSON.parse(readFileSync(deploymentsPath, 'utf8'));
   if (d.jobs !== null || d.evaluator !== null || d.router !== null) {
     throw new DeployError('docs/deployments.json is already filled. Refusing to deploy over it. Restore the pending file with git checkout if you mean to start again.');
@@ -39,12 +39,18 @@ export async function deploy({ run = runStellar, reader, log = console.log, depl
     log(`building ${pkg}`);
     run(['contract', 'build', '--package', pkg]);
   }
+  // Each id is written the moment it exists, so a run that dies midway leaves nothing unaccounted for.
+  const partial = existsSync(partialPath) ? JSON.parse(readFileSync(partialPath, 'utf8')) : {};
+  if (Object.keys(partial).length) log(`resuming from ${partialPath}: ${Object.keys(partial).join(', ')} already deployed`);
   const put = (name, pkg, ctor) => {
+    if (partial[name]) return partial[name];
     const out = run(['contract', 'deploy', '--wasm', wasm(pkg), '--source-account', ACCOUNTS.admin, '--network', 'testnet', '--', ...ctor]).stdout;
     const id = out.trim().split('\n').reverse().find((l) => /^C[A-Z2-7]{55}$/.test(l.trim()));
     if (!id) throw new DeployError(`could not read the ${name} contract id from the deploy output`);
     log(`${name}: ${id.trim()}`);
-    return id.trim();
+    partial[name] = id.trim();
+    writeFileSync(partialPath, JSON.stringify(partial, null, 2) + '\n');
+    return partial[name];
   };
   const kernel = put('kernel', PACKAGES.kernel, ['--admin', addr['sfo-admin'], '--token', NATIVE_XLM_SAC]);
   const evaluator = put('evaluator', PACKAGES.evaluator, ['--kernel', kernel]);
@@ -68,6 +74,7 @@ export async function deploy({ run = runStellar, reader, log = console.log, depl
     kernelWasmHash: await hashOf(kernel), evaluatorWasmHash: await hashOf(evaluator), routerWasmHash: await hashOf(router),
   };
   writeFileSync(deploymentsPath, JSON.stringify(filled, null, 2) + '\n');
+  unlinkSync(partialPath);
   log('wrote docs/deployments.json and docs/spec.json. Commit both, then run npm run record-jobs.');
   return filled;
 }
