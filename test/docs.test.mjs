@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { countLines, table } from '../src/loc.mjs';
+import { PIN } from '../src/check-vectors.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const section = (md, heading) => {
@@ -32,10 +33,12 @@ test('README has the headings the gate and the acceptance checklist read', () =>
   }
 });
 
-test('no on chain id or hash is written in the docs while deployment is pending', () => {
-  for (const f of ['README.md', 'AGENTS.md'].filter((x) => existsSync(new URL(`../${x}`, import.meta.url)))) {
-    const md = read(f);
-    assert.doesNotMatch(md, /\bC[A-Z2-7]{55}\b/, `${f} holds a contract id`);
-    assert.doesNotMatch(md, /\bG[A-Z2-7]{55}\b/, `${f} holds an account id`);
-  }
+test('every on chain id or hash in the docs is one recorded in docs/, and each contract id is written down', () => {
+  const docs = ['README.md', 'BUIDL_SUBMISSION.md', 'RUNBOOK.md', 'AGENTS.md'].filter((x) => existsSync(new URL(`../${x}`, import.meta.url)));
+  const found = (t) => new Set([...t.matchAll(/\b[CG][A-Z2-7]{55}\b|\b[0-9a-f]{64}\b/g)].map((m) => m[0]));
+  const known = found(['deployments.json', 'jobs.json', 'spec.json', 'snapshot/testnet.json'].map((f) => read(`docs/${f}`)).join('\n').replace(/0x/g, ''));
+  known.add(PIN);
+  for (const f of docs) for (const id of found(read(f))) assert.ok(known.has(id), `${f} holds ${id}, which is in no recorded file`);
+  const d = JSON.parse(read('docs/deployments.json'));
+  if (d.jobs !== null) for (const id of [d.jobs, d.evaluator, d.router]) assert.ok(read('README.md').includes(id), `README lacks ${id}`);
 });

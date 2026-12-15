@@ -28,7 +28,7 @@ export function verifySnapshot(snap) {
       tallyState = want === j.outcome ? 'matches' : 'MISMATCH';
       if (tallyState === 'MISMATCH') problems.push(`tally: ${j.approvals} approvals and ${j.rejections} rejections of ${j.committeeSize} at threshold ${j.threshold} give ${want}, chain says ${j.outcome}`);
     }
-    return { jobId: j.jobId, outcome: j.outcome, deliverable, tally: tallyState, settleTx: j.settleTx ?? 'pending deploy', problems };
+    return { jobId: j.jobId, outcome: j.outcome, deliverable, tally: tallyState, settleTx: j.settleTx ?? 'none, fixture', problems };
   });
 }
 
@@ -44,13 +44,13 @@ export function report(snaps, log = console.log) {
     const rows = verifySnapshot(snap);
     log(`${file}: ${snap.fixture ? 'FIXTURE, not testnet evidence' : 'recorded'} (${rows.length} jobs)`);
     for (const r of rows) {
-      log(`  job ${r.jobId} ${r.outcome.padEnd(9)} deliverable ${r.deliverable.padEnd(8)} tally ${r.tally.padEnd(8)} settle tx ${r.settleTx}`);
+      log(`  job ${r.jobId} ${r.outcome.padEnd(25)} deliverable ${r.deliverable.padEnd(8)} tally ${r.tally.padEnd(8)} settle tx ${r.settleTx}`);
       for (const p of r.problems) log(`  PROBLEM ${p}`);
       bad += r.problems.length;
     }
     if (!snap.fixture) recorded += rows.length;
   }
-  log(recorded === 0 ? 'RESULT: no recorded testnet job was verified (fixture only, pending deploy)' : `RESULT: ${recorded} recorded jobs checked`);
+  log(recorded === 0 ? 'RESULT: no recorded testnet job was verified (fixture only)' : `RESULT: ${recorded} recorded jobs checked`);
   return bad;
 }
 
