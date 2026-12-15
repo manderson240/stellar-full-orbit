@@ -57,3 +57,23 @@ test('keeper stops at once when the job is not Submitted', async () => {
   const chain = new FakeChain();
   assert.deepEqual(await runKeeper({ chain, jobId: '1', sleep: async () => {} }), { state: 'Funded', txHash: null });
 });
+
+test('keeper stops at expiry without finalizing: a refund may already be owed', async () => {
+  const chain = new FakeChain({ jobOver: { expiresAt: NOW + 100 } });
+  await submitted(chain, honest(chain));
+  await member(chain, 0);
+  await member(chain, 1);
+  chain.t = NOW + 100;
+  const r = await runKeeper({ chain, jobId: '1', sleep: async () => {} });
+  assert.deepEqual(r, { state: 'Expired', txHash: null });
+  assert.ok(!chain.log.includes('finalize'));
+});
+
+test('a keeper that can never finalize fails after maxPolls instead of hanging', async () => {
+  const chain = new FakeChain({ jobOver: { expiresAt: NOW + 86400 } });
+  await submitted(chain, honest(chain));
+  await member(chain, 0);
+  await member(chain, 1);
+  chain.finalize = async () => { throw new Error('rpc down'); };
+  await assert.rejects(runKeeper({ chain, jobId: '1', sleep: async () => {}, maxPolls: 50 }), /gave up on job 1 after 50 polls/);
+});

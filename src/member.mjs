@@ -59,8 +59,8 @@ export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs =
  * It returns the job state it left behind and the finalize tx hash if this keeper sent it.
  * @returns {Promise<{state:string, txHash:string|null}>}
  */
-export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms), pollMs = 3000 }) {
-  for (;;) {
+export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms), pollMs = 3000, maxPolls = 5000 }) {
+  for (let polls = 0; polls < maxPolls; polls++) {
     const job = await chain.getJob(jobId);
     if (job.state !== 'Submitted') return { state: job.state, txHash: null };
     const now = await chain.now();
@@ -77,5 +77,5 @@ export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms),
       }
     }
     await sleep(pollMs);
-  }
+  }  throw new Error(`keeper gave up on job ${jobId} after ${maxPolls} polls`);
 }
