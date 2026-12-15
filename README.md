@@ -107,19 +107,30 @@ The spec's own section 7 lists four limits.
 
 ## Prior art
 
-Read on 2026-12-15.
+Every row below was read on 2026-12-15 (README through the GitHub API, or the thread comment for AgentKoin). "Not mentioned" means the string `8183` and `arl-escrow` do not appear in that README.
 
-| Project | What releases the money | Committee or threshold | x402 terms | `arl-escrow` wire format | ERC-8183 kernel |
-| --- | --- | --- | --- | --- | --- |
-| This build | Committee evaluator contract, threshold votes on chain | Yes, 3 to 7 members | Yes | Yes, extensions marked | Uses stellar-8183, vendored |
-| [trionlabs/stellar-8183](https://github.com/trionlabs/stellar-8183) | "a designated trusted address, not an arbitration system" (its README) | No. Its non-goals list "disputes or arbitration, threshold evaluators" | No | No | It is the kernel |
-| [ARL Protocol spec v0.2.0](https://github.com/armanalabsai/arlcoin.io/blob/3ce324e948/spec/x402-arl-escrow/v0.2.0/README.md) | Staked committee evaluator, challenge window, arbiter | Yes | Yes, it defines the scheme | Defines it | ERC-8183 on Base |
+| Project | What releases the money | Committee or threshold on chain | ERC-8183 or `arl-escrow` |
+| --- | --- | --- | --- |
+| This build | Committee evaluator contract, threshold votes on chain | Yes, 3 to 7 members | Uses stellar-8183, speaks the v0.2.0 wire format |
+| [trionlabs/stellar-8183](https://github.com/trionlabs/stellar-8183) | "a designated trusted address, not an arbitration system" (its README) | No. Its non-goals list "disputes or arbitration, threshold evaluators" | It is the ERC-8183 kernel |
+| [ARL Protocol spec v0.2.0](https://github.com/armanalabsai/arlcoin.io/blob/3ce324e948/spec/x402-arl-escrow/v0.2.0/README.md) | Staked committee evaluator, challenge window, arbiter | Yes, on Base | Defines the scheme |
+| [AgentKoin](https://github.com/x402-foundation/x402/issues/4593#issuecomment-7458757916) (Base, from a thread comment) | One staked evaluator per job | No | ERC-8183 style, per that comment |
+| [Trestly-team/trestly-contract](https://github.com/Trestly-team/trestly-contract) | Dispute window, then one designated arbiter | No | Not mentioned |
+| [dmustapha/verdikt](https://github.com/dmustapha/verdikt) | Automated quality checks, verdicts recorded on chain | No | Not mentioned |
+| [crypto-mma/orbittoll](https://github.com/crypto-mma/orbittoll) | A schema valid HTTP 200 plus a receipt the contract verifies | No | Not mentioned |
+| [Pactwright/Pactwright-contracts](https://github.com/Pactwright/Pactwright-contracts) | A verifier's signed ed25519 verdict | No, one verifier | Not mentioned |
+| [bilgin-kocak/fermata-stellar](https://github.com/bilgin-kocak/fermata-stellar) | A registered verifier's signed ed25519 verdict | No | Not mentioned |
+| [Veetor4x/Reddo](https://github.com/Veetor4x/Reddo) | The provider's own signed receipt | No | Not mentioned |
+| [accensa/accensa-contracts](https://github.com/accensa/accensa-contracts) | Receipt anchoring and a policy bounded refund vault | No | Not mentioned |
+| [SorobanAgents/agentslash](https://github.com/SorobanAgents/agentslash) | Its diagram shows an m-of-n validator vote, but its contract calls `slash_stake` and `release_bond` take one `auditor` address | Not on chain, per its README | Not mentioned |
 
-Search on 2026-12-15 through the GitHub repository search API: `arl-escrow stellar` gave 0 results and `threshold evaluator soroban` gave 0 results. The control query `stellar escrow` gave 820 results, so the endpoint answers. The wording is "no public Stellar implementation found by repo search on 2026-12-15". It is not a claim to be first. stellar-8183 is credited as the kernel source. Other x402 escrow projects exist and I have not read them, so they are not in the table.
+Search on 2026-12-15 through the GitHub repository search API: `arl-escrow stellar` gave 0 results and `threshold evaluator soroban` gave 0 results. The control query `stellar escrow` gave 820 results, so the endpoint answers. The wording is "no public Stellar implementation found by repo search on 2026-12-15". It is not a claim to be first. stellar-8183 is credited as the kernel source. I did not read the code of the other projects, only their READMEs.
 
 ## Market fit
 
-Interoperability, not demand. A service that already speaks `arl-escrow` on Base can offer the same terms on Stellar. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it. The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15 and 0 mentions of Stellar or Soroban in them, counted with the GitHub API. There is no paying customer and no stated Stellar demand.
+Interoperability, not demand. A service that already speaks `arl-escrow` on Base can offer the same terms on Stellar. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
+
+The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15, read through the GitHub API. Its commenters are the author, one second implementer on Base (AgentKoin), and two independent checkers (TheAliphant replayed an AgentKoin job, babyblueviper1 recomputed the arl-evidence vectors). It has 0 mentions of Stellar or Soroban. There is no paying customer and no stated Stellar demand.
 
 ## Tests
 
