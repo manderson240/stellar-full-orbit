@@ -59,7 +59,7 @@ The diagram is in `docs/architecture_diagram.png`.
 Every number below comes from a command I ran on 2026-12-15.
 
 - `cargo test --offline -p arl-evaluator` runs 34 tests. `cargo test --offline -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
-- `npm test` runs 97 Node tests.
+- `npm test` runs 103 Node tests.
 - `npm run check-vectors` prints "15 of 18 upstream vectors pass". The three it skips are the arbiter ruling vectors, which I did not build.
 - Mutation check: I changed the rejection rule to `rejections >= threshold` and 3 evaluator tests failed. I restored it and all 34 passed.
 - A judge can run `npm ci && npm test` and `npm run demo -- --offline --allow-fixture` with no key and no network.

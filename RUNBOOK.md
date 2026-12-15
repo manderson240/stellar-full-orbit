@@ -33,6 +33,7 @@ npm run deploy
 Expected lines, in order: `aliases found: sfo-admin, sfo-seller, sfo-buyer, sfo-m1, sfo-m2, sfo-m3`, three `building ...` lines, then `kernel: C...`, `evaluator: C...`, `router: C...`, and `wrote docs/deployments.json and docs/spec.json`.
 
 - A missing alias stops it first, naming the alias and the command to create it.
+- Each contract id is written to `docs/deploy.partial.json` the moment it deploys. If the run dies, run `npm run deploy` again and it resumes from that file without redeploying. The file is removed when everything is written.
 - A filled `docs/deployments.json` stops it with "already filled". To start over, `git checkout docs/deployments.json` and deploy again.
 - The kernel token is the native XLM contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`.
 
@@ -52,7 +53,7 @@ npm run record-jobs
 
 It runs about 8 minutes, because two jobs must pass their 150 second expiry. Expected log: `approved: opened job N`, `N: completed, kernel state Completed`, then `rejected` (kernel state Rejected), `declined` (Rejected), `expired` (Expired) and `late-submit` (Expired), and the closing line `five jobs recorded.`
 
-It writes `docs/jobs.json` (ids, outcomes, open, vote and settle tx hashes) and `docs/snapshot/testnet.json`. Each job is written as soon as it ends, so a failure keeps the earlier jobs.
+It writes `docs/jobs.json` (ids, outcomes, open, vote and settle tx hashes) and `docs/snapshot/testnet.json`. Each job is written as soon as it ends, and `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the missing kinds. Without `--resume` it refuses to run over a jobs.json that already holds jobs.
 
 ## 5. Verify and replay
 
