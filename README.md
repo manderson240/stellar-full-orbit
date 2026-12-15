@@ -6,11 +6,13 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 
 Status on 2026-12-15: contracts and code are written and tested in the Soroban test environment. **Nothing is deployed to testnet yet.** Every on-chain value below reads "pending deploy". I will not write an id or a transaction hash here until it exists.
 
+![Architecture](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png)
+
 ## For judges
 
 | Organizer criterion | Evidence | Where |
 | --- | --- | --- |
-| Working product (30) | Contracts build for wasm32v1-none on soroban-sdk 30.0.0. 33 evaluator tests, 5 router tests and the vendored kernel's own 27 tests pass. 18 vectors checked offline. Testnet jobs: pending deploy | Tests, Real vs mock |
+| Working product (30) | Contracts build for wasm32v1-none on soroban-sdk 30.0.0. 34 evaluator tests, 5 router tests and the vendored kernel's own 27 tests pass. 15 of 18 upstream vectors pass offline, 3 out of scope. Testnet jobs: pending deploy | Tests, Real vs mock |
 | Innovation (25) | A threshold committee evaluator on the stellar-8183 kernel, which lists threshold evaluators as a non-goal. No public Stellar implementation found by repo search on 2026-12-15 | Prior art |
 | Market fit (25) | Interoperability with an x402 scheme that is live on Base. No customer. Stated plainly | Market fit |
 | Code quality (20) | One pure `tally` function used by `vote` and `finalize`. Mutation check of the rejection rule. Vendored code kept unmodified in `vendor/`. New lines per file listed | Conformance, New lines of code |
@@ -27,7 +29,40 @@ Chain getters will be listed here after deploy. Last read of live state: not yet
 
 ## Quickstart
 
-Run the commands in How to run below. `npm test` is the one that matters first.
+Run the commands in How to run below. `npm test` is the one that matters first. Real output from this clone on 2026-12-15, no key and no network:
+
+```
+$ npm run check-vectors
+vectors.json sha256 cb57bd0f70a3fc74dc52159e69ab0d191877dbc411e12ccc90ece952d1525a2f matches the pin (arlcoin.io 3ce324e948)
+Apache-2.0 notice: present (vendor/arl-evidence-v0.2.0/LICENSE)
+pass         reexec-completed                     valid bundle accepted
+pass         reexec-rejected                      valid bundle accepted
+out of scope reexec-overturned                    needs the arbiter ruling
+pass         policy-hash                          refused: policy_hash
+pass         other-job                            refused: job id differs
+pass         other-description                    refused: does not name this task
+pass         other-budget                         refused: budget differs
+pass         other-spec-hash                      refused: specHash differs
+pass         other-deliverable                    refused: not this proof's
+pass         outsider-vote                        refused: outside the committee
+pass         double-vote                          refused: double vote
+pass         approval-other-deliverable           refused: another deliverable
+pass         approved-without-threshold           refused: without enough approvals
+pass         finalize-settlement-mismatch         refused: disagree
+out of scope overturned-without-ruling            needs the arbiter ruling
+out of scope ruling-flag-mismatch                 needs the arbiter ruling
+pass         duplicate-committee-member           refused: duplicate committee member
+pass         rejected-while-threshold-reachable   refused: threshold was still reachable
+15 of 18 upstream vectors pass, out of scope: reexec-overturned, overturned-without-ruling, ruling-flag-mismatch
+Settlement binding and committee decision checks are ported. Document schema checks (parseTask, parseProof, parsePolicy) are not.
+
+$ npm run demo -- --offline
+fixture.json: FIXTURE, not testnet evidence (3 jobs)
+  job fixture-1 completed deliverable matches  tally matches  settle tx pending deploy
+  job fixture-2 rejected  deliverable matches  tally matches  settle tx pending deploy
+  job fixture-3 declined  deliverable n/a      tally n/a      settle tx pending deploy
+RESULT: no recorded testnet job was verified (fixture only, pending deploy)
+```
 
 ## How to run
 
@@ -65,7 +100,7 @@ This is the `arl-escrow` v0.2.0 wire format and committee decision rules, withou
 - Extension, not verbatim: `X-ARL-Job` is `<network>:<contract>:<job id>`, for example `stellar:testnet:C...:17`, read from the right because the CAIP-2 network holds a colon. The spec form has three parts and a numeric chain id.
 - Rejection rule follows upstream: rejected only once the threshold can no longer be reached, `rejections > n - threshold`. Approvals must name the kernel work hash. A rejection may name the zero hash or that work hash.
 - Upstream vectors: `npm run check-vectors` prints "15 of 18 upstream vectors pass, out of scope: reexec-overturned, overturned-without-ruling, ruling-flag-mismatch". The vendored file's sha256 is `cb57bd0f70a3fc74dc52159e69ab0d191877dbc411e12ccc90ece952d1525a2f`, upstream arlcoin.io commit `3ce324e948`, Apache-2.0 notice in `vendor/arl-evidence-v0.2.0/LICENSE`. The port covers the settlement binding and committee decision checks. It does not port the document schema checks (`parseTask`, `parseProof`, `parsePolicy`).
-- All 18 upstream vectors use n=3 and threshold 2, where the old rule `rejections >= threshold` and the upstream rule agree. No vector can tell them apart, so my own tests do: `rule_n4_t3_two_rejections_decide_rejected` and `rule_n5_t2_two_rejections_stay_pending_and_early_finalize_reverts`. I changed the rule to `rejections >= threshold` once and ran `cargo test --offline -p arl-evaluator`. Three tests failed (the `tally` unit test and those two). I restored it and all 33 passed.
+- All 18 upstream vectors use n=3 and threshold 2, where the old rule `rejections >= threshold` and the upstream rule agree. No vector can tell them apart, so my own tests do: `rule_n4_t3_two_rejections_decide_rejected` and `rule_n5_t2_two_rejections_stay_pending_and_early_finalize_reverts`. I changed the rule to `rejections >= threshold` once and ran `cargo test --offline -p arl-evaluator`. Three tests failed (the `tally` unit test and those two). I restored it and all 34 passed.
 
 ## Spec limits on Stellar
 
@@ -89,21 +124,6 @@ The spec's own section 7 lists four limits.
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. |
 | Live RPC reads, signing, submitting, the seller server's live wiring | Not written. They need keys and deployed ids: pending deploy |
 | Committee in the planned demo | 3 keys run by one person. It is a protocol demonstration, not an independent committee |
-
-## Limits
-
-- No dispute layer. No challenge window, no bond. Members are not paid and post no bond.
-- A buyer who controls `n - threshold + 1` members gets free service.
-- A standard x402 client cannot pay this scheme. Only my buyer can.
-- After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.
-- My design choice: the vote window starts at the first `vote`, because the kernel stores no submit time. A submitted job that nobody votes on can only be refunded by the kernel's `claim_refund` after expiry.
-- My design choice: `spec_hash` is stored as given and the contract does not check it against the spec bytes. The hash function is not pinned, and I would rather state no check than an unproven one. Members and the seller compare it.
-- My design choice: a member must `accept` before it can `vote`.
-- The manifest stays off chain. `verify` can show that recorded manifests match the chain, not that the buyer received them.
-- Only small deterministic results. The policy is `explain_tx/1`, one transaction summary.
-- `npm run check-vectors` does not port the document schema checks.
-- Testnet only. Nothing is audited.
-- Measured fees, ledger times and the testnet job table: pending deploy.
 
 ## Prior art
 
@@ -130,18 +150,34 @@ Search on 2026-12-15 through the GitHub repository search API: `arl-escrow stell
 
 Interoperability, not demand. A service that already speaks `arl-escrow` on Base can offer the same terms on Stellar. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
 
-The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15, read through the GitHub API. Its commenters are the author, one second implementer on Base (AgentKoin), and two independent checkers (TheAliphant replayed an AgentKoin job, babyblueviper1 recomputed the arl-evidence vectors). It has 0 mentions of Stellar or Soroban. There is no paying customer and no stated Stellar demand.
+The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15, read through the GitHub API. Among its six distinct commenters are the author (armanalabsai), a second implementer on Base (kemppelinvestments-del for AgentKoin) and two independent checkers (TheAliphant replayed an AgentKoin job, babyblueviper1 recomputed the arl-evidence vectors). zambodotdev also reviewed the spec. It has 0 mentions of Stellar or Soroban. There is no paying customer and no stated Stellar demand.
 
 ## Tests
 
 | Suite | Command | Count |
 | --- | --- | --- |
-| Evaluator | `cargo test --offline -p arl-evaluator` | 33 |
+| Evaluator | `cargo test --offline -p arl-evaluator` | 34 |
 | Router | `cargo test --offline -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --offline -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 72 |
+| Node | `npm test` | 75 |
 
 The Node suite includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
+
+## Limits
+
+- No dispute layer. No challenge window, no bond. Members are not paid and post no bond.
+- A buyer who controls `n - threshold + 1` members gets free service.
+- A standard x402 client cannot pay this scheme. Only my buyer can.
+- After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.
+- My design choice: the vote window starts at the first `vote`, because the kernel stores no submit time. A submitted job that nobody votes on can only be refunded by the kernel's `claim_refund` after expiry.
+- My design choice: `spec_hash` is stored as given and the contract does not check it against the spec bytes. The hash function is not pinned, and I would rather state no check than an unproven one. Members and the seller compare it.
+- My design choice: a member must `accept` before it can `vote`.
+- The manifest stays off chain. `verify` can show that recorded manifests match the chain, not that the buyer received them.
+- Only small deterministic results. The policy is `explain_tx/1`, one transaction summary.
+- `npm run check-vectors` does not port the document schema checks.
+- `configure` refuses a vote window above 2592000 seconds (30 days), and the seller refuses a job whose on chain `voteWindow` differs from the terms.
+- Testnet only. Nothing is audited.
+- Measured fees, ledger times and the testnet job table: pending deploy.
 
 ## Integrity checklist
 
@@ -158,8 +194,8 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 
 | File | Lines |
 | --- | --- |
-| contracts/evaluator/src/lib.rs | 474 |
-| contracts/evaluator/src/test.rs | 725 |
+| contracts/evaluator/src/lib.rs | 476 |
+| contracts/evaluator/src/test.rs | 745 |
 | contracts/router/src/lib.rs | 156 |
 | contracts/router/src/test.rs | 257 |
 | src/arl-job.mjs | 33 |
@@ -174,7 +210,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/loc.mjs | 24 |
 | src/member.mjs | 53 |
 | src/policy.mjs | 54 |
-| src/seller.mjs | 115 |
+| src/seller.mjs | 128 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
 | src/verify.mjs | 67 |
@@ -185,10 +221,23 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/helpers.mjs | 56 |
 | test/job-header.test.mjs | 33 |
 | test/member.test.mjs | 94 |
-| test/seller.test.mjs | 113 |
+| test/seller.test.mjs | 143 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 84 |
-| total | 3056 |
+| total | 3121 |
+
+## Future roadmap
+
+- Deploy to testnet and record real jobs with their transaction hashes.
+- Fold the provider approval into `router.open`.
+- Add a dispute layer with a challenge window and a bond.
+
+## Hackathon deliverables
+
+- Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
+- Public repo with this README, How to run and the honesty sections above.
+- Contract ids and transaction hashes: pending deploy.
+- Demo video: optional, recorded after deploy, link pending.
 
 ## License
 

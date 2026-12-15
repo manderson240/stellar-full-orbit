@@ -11,11 +11,11 @@ const section = (md, heading) => {
 };
 
 // The gate refuses a tracked AGENTS.md, so it may exist only as an untracked local file.
-test('How to run is identical in README.md and AGENTS.md when AGENTS.md is present', { skip: !existsSync(new URL('../AGENTS.md', import.meta.url)) }, () => {
+// The test always runs: with AGENTS.md absent it still checks the README section exists.
+test('How to run is in README.md and identical in AGENTS.md when that file is present', () => {
   const a = section(read('README.md'), 'How to run');
-  const b = section(read('AGENTS.md'), 'How to run');
   assert.ok(a.length > 100);
-  assert.equal(a, b);
+  if (existsSync(new URL('../AGENTS.md', import.meta.url))) assert.equal(a, section(read('AGENTS.md'), 'How to run'));
 });
 
 test('the README line count table equals the real count, vendor excluded', () => {

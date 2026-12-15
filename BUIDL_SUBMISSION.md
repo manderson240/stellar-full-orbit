@@ -1,6 +1,6 @@
 # Stellar Full Orbit: DoraHacks BUIDL submission
 
-**Hackathon**: Stellar Hacks: Full Orbit
+**Hackathon**: Stellar Hacks: Full Orbit (DoraHacks)
 **Track**: No theme, any Stellar build
 **Repository**: https://github.com/manderson240/stellar-full-orbit
 
@@ -58,10 +58,10 @@ The diagram is in `docs/architecture_diagram.png`.
 
 Every number below comes from a command I ran on 2026-12-15.
 
-- `cargo test --offline -p arl-evaluator` runs 33 tests. `cargo test --offline -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
-- `npm test` runs 72 Node tests.
+- `cargo test --offline -p arl-evaluator` runs 34 tests. `cargo test --offline -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
+- `npm test` runs 75 Node tests.
 - `npm run check-vectors` prints "15 of 18 upstream vectors pass". The three it skips are the arbiter ruling vectors, which I did not build.
-- Mutation check: I changed the rejection rule to `rejections >= threshold` and 3 evaluator tests failed. I restored it and all 33 passed.
+- Mutation check: I changed the rejection rule to `rejections >= threshold` and 3 evaluator tests failed. I restored it and all 34 passed.
 - A judge can run `npm ci && npm test` and `npm run demo -- --offline` with no key and no network.
 - Testnet evidence: pending deploy. Contract ids, wasm hashes, transaction hashes, fees and ledger times will be added to `docs/deployments.json` and the README after I deploy.
 
