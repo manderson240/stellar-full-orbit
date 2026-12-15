@@ -64,6 +64,14 @@ test('cli: each write uses the right contract and alias, a member signs as its o
   assert.deepEqual(row(6), [IDS.kernel, 'sfo-admin', 'claim_refund']);
   assert.equal(calls[1][calls[1].indexOf('--approve') + 1], 'true');
   assert.equal(calls[2][calls[2].indexOf('--opt') + 1], '');
+  // every member signs as its own alias, so a "vote as sfo-m1 for everyone" mistake is caught
+  for (const [n, alias] of [[13, 'sfo-m1'], [14, 'sfo-m2'], [15, 'sfo-m3']]) {
+    calls.length = 0;
+    await cli.accept('5', acct(n));
+    await cli.vote('5', acct(n), false, '0x' + '33'.repeat(32), '0x' + '44'.repeat(32));
+    assert.deepEqual([calls[0][5], calls[0][11], calls[0][calls[0].indexOf('--member') + 1]], [alias, 'accept', acct(n)]);
+    assert.deepEqual([calls[1][5], calls[1][11], calls[1][calls[1].indexOf('--member') + 1]], [alias, 'vote', acct(n)]);
+  }
 });
 
 test('cli never asks for or passes key material, and an unknown member has no signer', async () => {
@@ -187,4 +195,24 @@ test('serve main refuses while deployments are pending and starts nothing', asyn
   const err = [];
   assert.equal(main(undefined, () => {}, (x) => err.push(x)), 1);
   assert.match(err[0], /pending deploy.*npm run deploy/);
+});
+
+test('deploy records each contract id as it appears, and a rerun resumes without redeploying', async () => {
+  const env = deployEnv();
+  const partialPath = join(env.dir, 'deploy.partial.json');
+  const base = env.run;
+  let deploys = 0;
+  const dying = (argv) => {
+    if (argv[1] === 'deploy' && ++deploys === 2) throw new CliError('network died');
+    return base(argv);
+  };
+  await assert.rejects(deploy({ ...env, run: dying, partialPath }), /network died/);
+  const saved = JSON.parse(readFileSync(partialPath, 'utf8'));
+  assert.deepEqual(Object.keys(saved), ['kernel']);
+  assert.equal(JSON.parse(readFileSync(env.deploymentsPath, 'utf8')).jobs, null, 'the pending file is untouched');
+  const before = env.calls.filter((c) => c[1] === 'deploy').length;
+  const filled = await deploy({ ...env, partialPath });
+  assert.equal(filled.jobs, saved.kernel, 'the kernel from the first run is reused');
+  assert.equal(env.calls.filter((c) => c[1] === 'deploy').length - before, 2, 'only evaluator and router deployed on the rerun');
+  assert.ok(!existsSync(partialPath), 'the partial file is removed once everything is written');
 });
