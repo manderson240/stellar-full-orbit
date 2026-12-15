@@ -33,6 +33,7 @@ export function createSeller({ terms, chain, fetchTx, used = new Set(), margin =
   const t = parseTerms(terms);
   const x = t.extra;
   const pending = [];
+  const failures = [];
 
   async function check(headerValue) {
     let h;
@@ -54,6 +55,7 @@ export function createSeller({ terms, chain, fetchTx, used = new Set(), margin =
     if (!same(cfg.committee, x.committee)) throw new Refusal('configured committee differs from the terms');
     if (x.asset && (await chain.getToken(h.contract)) !== x.asset) throw new Refusal('kernel token is not extra.asset');
     const now = await chain.now();
+    if (Number(cfg.voteWindow) !== Number(x.voteWindow)) throw new Refusal('configured voteWindow differs from the terms');
     if (job.expiresAt - now < Number(x.voteWindow) + Number(x.challengeWindow)) {
       throw new Refusal('time left before expiry does not cover the vote and challenge windows');
     }
@@ -83,14 +85,25 @@ export function createSeller({ terms, chain, fetchTx, used = new Set(), margin =
       const key = formatJobHeader(h);
       if (used.has(key)) throw new Refusal('job already used', 409);
       used.add(key);
-      if (!safeToSubmit(await chain.now(), Number(x.voteWindow), job.expiresAt, margin)) {
-        await chain.decline(h.jobId);
-        throw new Refusal('job expires too soon to settle, declined');
+      let deliverable;
+      let manifest;
+      try {
+        if (!safeToSubmit(await chain.now(), Number(x.voteWindow), job.expiresAt, margin)) {
+          await chain.decline(h.jobId);
+          throw new Refusal('job expires too soon to settle, declined');
+        }
+        manifest = explainTx(spec, cfg.specHash, tx); // before any commitment, so a throw leaves the job free
+        deliverable = deliverableOf(manifest);
+        await chain.approveCommittee(h.jobId);
+      } catch (e) {
+        if (!(e instanceof Refusal)) used.delete(key);
+        throw e;
       }
-      await chain.approveCommittee(h.jobId);
-      const manifest = explainTx(spec, cfg.specHash, tx);
-      const deliverable = deliverableOf(manifest);
-      pending.push(submitWhenAccepted(h.jobId, job.expiresAt, deliverable));
+      pending.push(submitWhenAccepted(h.jobId, job.expiresAt, deliverable).catch((e) => {
+        failures.push(e);
+        console.error(`seller: submit path failed for job ${key}: ${e.message}`);
+        return 'failed';
+      }));
       res.set('X-ARL-Job', header).set('X-ARL-Deliverable', deliverable).status(200).json(manifest);
     } catch (e) {
       if (!(e instanceof Refusal)) return res.status(500).json({ error: 'seller failure' });
@@ -111,5 +124,5 @@ export function createSeller({ terms, chain, fetchTx, used = new Set(), margin =
     return 'submitted';
   }
 
-  return { app, check, settled: () => Promise.all(pending) };
+  return { app, check, failures, settled: () => Promise.all(pending) };
 }

@@ -111,3 +111,33 @@ test('8c: the seller does not submit after the clock passed the safe point while
   assert.deepEqual(chain.log.filter((l) => l !== 'approveCommittee'), ['decline']);
   assert.equal(chain.job.workHash, null);
 });
+
+test('check: on chain voteWindow differs from the terms', () =>
+  refused({ chain: new FakeChain({ cfgOver: { voteWindow: WINDOW * 2 } }) }, /voteWindow/));
+
+test('explainTx throwing leaves the job free and the committee unapproved', async () => {
+  const used = new Set();
+  const chain = new FakeChain();
+  const { res } = await call({ chain, used, fetchTx: async () => ({ not: 'a transaction' }) });
+  assert.equal(res.status, 500);
+  assert.equal(used.size, 0, 'the mark is released');
+  assert.deepEqual(chain.log, []);
+  const retry = await call({ chain, used });
+  assert.equal(retry.res.status, 200);
+});
+
+test('a failing submit path is recorded and does not end the process', async () => {
+  const chain = new FakeChain();
+  chain.waitAccepted = async () => { throw new Error('rpc down'); };
+  const seller = createSeller({ terms: termsFor(), chain, fetchTx: async () => tx });
+  const server = seller.app.listen(0);
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/explain`, { headers: { 'X-ARL-Job': header } });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await seller.settled(), ['failed']);
+    assert.equal(seller.failures.length, 1);
+    assert.match(seller.failures[0].message, /rpc down/);
+  } finally {
+    server.close();
+  }
+});
