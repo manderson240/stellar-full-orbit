@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, copyFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { nativeToScVal } from '@stellar/stellar-sdk';
 import { createCli, txHashFrom, CliError, ACCOUNTS, ALIASES } from '../src/cli.mjs';
 import { createReader, mapJob, mapConfig } from '../src/rpc.mjs';
 import { createChain } from '../src/chain.mjs';
 import { deploy, DeployError, NATIVE_XLM_SAC } from '../src/deploy.mjs';
 import { buildTerms } from '../src/terms.mjs';
-import { IDS, acct, ctr } from './helpers.mjs';
+import { IDS, acct, ctr, PENDING } from './helpers.mjs';
 
 const HASH = 'ab'.repeat(32);
 
@@ -141,7 +142,7 @@ test('chain.waitAccepted polls until the threshold accepted, and throws if the j
 function deployEnv(aliasesPresent = ALIASES) {
   const dir = mkdtempSync(join(tmpdir(), 'dep-'));
   const deploymentsPath = join(dir, 'deployments.json');
-  copyFileSync(new URL('../docs/deployments.json', import.meta.url), deploymentsPath);
+  copyFileSync(PENDING, deploymentsPath);
   const calls = [];
   let n = 20;
   const run = (argv) => {
@@ -193,7 +194,7 @@ test('deploy stops before building anything when an alias is missing, and names 
 test('serve main refuses while deployments are pending and starts nothing', async () => {
   const { main } = await import('../src/serve.mjs');
   const err = [];
-  assert.equal(main(undefined, () => {}, (x) => err.push(x)), 1);
+  assert.equal(main(fileURLToPath(PENDING), () => {}, (x) => err.push(x)), 1);
   assert.match(err[0], /pending deploy.*npm run deploy/);
 });
 

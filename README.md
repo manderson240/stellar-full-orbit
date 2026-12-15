@@ -222,20 +222,20 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
 | src/verify.mjs | 104 |
-| test/adapters.test.mjs | 235 |
+| test/adapters.test.mjs | 236 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
 | test/docs.test.mjs | 41 |
 | test/hash.test.mjs | 40 |
-| test/helpers.mjs | 86 |
+| test/helpers.mjs | 98 |
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 79 |
 | test/member.test.mjs | 94 |
 | test/record-jobs.test.mjs | 123 |
 | test/seller.test.mjs | 143 |
 | test/terms.test.mjs | 77 |
-| test/verify.test.mjs | 93 |
-| total | 4169 |
+| test/verify.test.mjs | 97 |
+| total | 4186 |
 
 ## Future roadmap
 

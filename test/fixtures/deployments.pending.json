@@ -1,0 +1,16 @@
+{
+  "status": "pending deploy",
+  "network": "stellar:testnet",
+  "jobs": null,
+  "evaluator": null,
+  "router": null,
+  "asset": null,
+  "payTo": null,
+  "committee": null,
+  "threshold": 2,
+  "amount": null,
+  "specUri": null,
+  "specHash": null,
+  "voteWindow": 3600,
+  "expiresIn": null
+}

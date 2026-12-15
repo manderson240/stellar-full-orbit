@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, copyFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { StrKey } from '@stellar/stellar-sdk';
 import { buildTerms } from '../src/terms.mjs';
 import { specBytes, SOURCE_ALLOWLIST } from '../src/policy.mjs';
@@ -83,4 +85,14 @@ export class FakeChain {
     this.job.state = 'Expired';
     return { txHash: 'refund-tx' };
   }
+}
+
+/** The pending deployments file as committed at the start, a fixture so no test reads the live docs/deployments.json. */
+export const PENDING = new URL('./fixtures/deployments.pending.json', import.meta.url);
+
+/** A temp snapshot dir holding only the shipped fixture, so a recorded testnet snapshot in docs/ never changes a test. */
+export function fixtureSnapDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'snap-'));
+  copyFileSync(new URL('../docs/snapshot/fixture.json', import.meta.url), join(dir, 'fixture.json'));
+  return dir;
 }

@@ -79,14 +79,14 @@ const DEPLOYMENTS = join(ROOT, 'docs', 'deployments.json');
  * `--offline` reads docs/snapshot/ only. Without it the kernel is read from the public RPC as well.
  * `--allow-fixture` (with `--offline`) accepts a run that checked nothing but the fixture.
  */
-export async function main(argv = process.argv.slice(2), { createReader: make } = {}) {
+export async function main(argv = process.argv.slice(2), { createReader: make, snapDir = SNAP, deploymentsPath = DEPLOYMENTS } = {}) {
   const offline = argv.includes('--offline');
-  const snaps = loadSnapshots();
+  const snaps = loadSnapshots(snapDir);
   if (snaps.length === 0) { console.error('docs/snapshot/ holds no snapshot'); return 1; }
   let bad = report(snaps);
   const recorded = recordedJobs(snaps).length;
   if (!offline) {
-    const d = JSON.parse(readFileSync(DEPLOYMENTS, 'utf8'));
+    const d = JSON.parse(readFileSync(deploymentsPath, 'utf8'));
     if (d.jobs === null || d.evaluator === null) {
       console.error('Live verify needs deployed ids. Status: pending deploy. Use --offline --allow-fixture to read the fixture.');
       return 2;

@@ -3,13 +3,17 @@ import assert from 'node:assert/strict';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { verifySnapshot, loadSnapshots, report, tally, checkLive, main as verifyMain } from '../src/verify.mjs';
 import { main as demoMain } from '../src/demo.mjs';
 import { main as termsMain } from '../src/terms-cli.mjs';
-import { IDS, acct } from './helpers.mjs';
+import { IDS, acct, PENDING, fixtureSnapDir } from './helpers.mjs';
 
-const fixture = () => structuredClone(loadSnapshots().find((s) => s.file === 'fixture.json').snap);
+const SNAP_DIR = fixtureSnapDir();
+const DEPLOY = fileURLToPath(PENDING);
+const fixture = () => structuredClone(loadSnapshots(SNAP_DIR).find((s) => s.file === 'fixture.json').snap);
 const quiet = () => {};
+const D = { snapDir: SNAP_DIR, deploymentsPath: DEPLOY };
 
 test('the shipped snapshot is marked as a fixture and the report says no recorded job was verified', () => {
   const lines = [];
@@ -51,11 +55,11 @@ test('exit codes: fixture only is 3 unless allowed, live without deployment is 2
   const e = console.error; const l = console.log;
   console.error = quiet; console.log = quiet;
   try {
-    assert.equal(await verifyMain(['--offline']), 3);
-    assert.equal(await verifyMain(['--offline', '--allow-fixture']), 0);
-    assert.equal(await verifyMain([]), 2);
-    assert.equal(await demoMain(['--offline']), 3);
-    assert.equal(await demoMain(['--offline', '--allow-fixture']), 0);
+    assert.equal(await verifyMain(['--offline'], D), 3);
+    assert.equal(await verifyMain(['--offline', '--allow-fixture'], D), 0);
+    assert.equal(await verifyMain([], D), 2);
+    assert.equal(await demoMain(['--offline'], D), 3);
+    assert.equal(await demoMain(['--offline', '--allow-fixture'], D), 0);
   } finally { console.error = e; console.log = l; }
 });
 
@@ -71,7 +75,7 @@ test('checkLive compares kernel state and work hash with each recorded job', asy
 test('npm run terms refuses while deployments are pending and invents nothing', () => {
   const err = [];
   const out = [];
-  assert.equal(termsMain(undefined, (x) => out.push(x), (x) => err.push(x)), 1);
+  assert.equal(termsMain(DEPLOY, (x) => out.push(x), (x) => err.push(x)), 1);
   assert.deepEqual(out, []);
   assert.match(err[0], /pending deploy/);
 });
