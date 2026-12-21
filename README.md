@@ -60,7 +60,7 @@ keeper finalized tx 35d3015e0617011f4d5563647f811083a5cdd88701c4c9c6aca0065f3e3e
 replay same header -> 402 {"x402Version":2,"accepts":[...
 ```
 
-The seller's own two transactions for job 8 are `0db70db814adf3ce41e2f698da9aa46a472c9e4cdd17c2789eca31514af85b5b` and `c3fe46c936c5772307d85d7fbcc1fee37a0921b42ebb7b0d6197aa8d1617ac21`. All job 7 and job 8 hashes are in `docs/serve-check.json`. Job 7 also completed through the same server, but my first client run for it started the members before the seller approved the committee, so a member `accept` failed with `CommitteeNotApproved` (#13) and that client stopped. A second client run finished it. The client script was a scratch file and is not in this repository.
+The seller's own two transactions for job 8 are `0db70db814adf3ce41e2f698da9aa46a472c9e4cdd17c2789eca31514af85b5b` and `c3fe46c936c5772307d85d7fbcc1fee37a0921b42ebb7b0d6197aa8d1617ac21`. The members' accept and vote transactions for jobs 7 and 8 are listed with the other hashes in `docs/serve-check.json`. Job 7 also completed through the same server, but my first client run for it started the members before the seller approved the committee, so a member `accept` failed with `CommitteeNotApproved` (#13) and that client stopped. A second client run finished it. The client script was a scratch file and is not in this repository.
 
 The explorer pages are a JavaScript app, so a plain request cannot confirm their content. The same ids answer as JSON at `https://api.stellar.expert/explorer/testnet/contract/<id>` and `/tx/<hash>`. The `wasm` field of the three contracts equals `kernelWasmHash`, `evaluatorWasmHash` and `routerWasmHash` in `docs/deployments.json`. An invalid id returns 400 and an unknown hash returns 404 there.
 
@@ -264,7 +264,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 
 ## Prior work
 
-The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later: the first is `ecfef67` at 2026-12-15T04:31:47Z and the last is `fb4fd47` at 2026-12-15T16:26:02Z. List them with `git log --format='%h %aI %s'`. The contracts were deployed and all transactions sent on 2026-12-15 and 2026-12-21.
+The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed and all transactions sent on 2026-12-15 and 2026-12-21.
 
 Work this build uses that existed before the start:
 

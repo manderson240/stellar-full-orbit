@@ -14,7 +14,17 @@
         "0db70db814adf3ce41e2f698da9aa46a472c9e4cdd17c2789eca31514af85b5b",
         "c3fe46c936c5772307d85d7fbcc1fee37a0921b42ebb7b0d6197aa8d1617ac21"
       ],
-      "settleTx": "35d3015e0617011f4d5563647f811083a5cdd88701c4c9c6aca0065f3e3e6be2"
+      "settleTx": "35d3015e0617011f4d5563647f811083a5cdd88701c4c9c6aca0065f3e3e6be2",
+      "memberTxs": {
+        "GDVRHKZFHPMI22TCQO6YFZPONBSEBWZO7OE6LGOHL6P3IRDLYA266NBF": {
+          "accept": "465c6243e0b3fc1103d6a3bab9de59699961e0d9803b364463a50f901752f3de",
+          "vote": "1e0b0764f79333a7a4de7e5e9348ed4d706f26980cc4ff2df1af967078e2f92b"
+        },
+        "GAIJAVBQ5GCUACKGWK5AXLDXIMVCPOXOUWNE4UY2ZZU3RMQZCORPV5H3": {
+          "accept": "2c12a73d67e348e2f77f2f21ab3559c9bc0c3de5fdcfb294b15b01e0251c1ba2",
+          "vote": "d5a3a2c4cd76bec9a8d9dd7a9db5f5349e23cb560576f28560c6b00f175e5ffd"
+        }
+      }
     },
     {
       "jobId": "7",
@@ -22,7 +32,18 @@
       "kernelState": "Completed",
       "openTx": "f493cbcb7193f8f9a470d47bba919ff0379125211f9940525930721b501d5bb6",
       "settleTx": "ec0944a009f65bf921b1e7cff0c905c5f2152b4c91e8ce2b4d361b9b64233e92",
-      "note": "first client run started the members before the seller approved the committee, so a member accept failed with CommitteeNotApproved (#13) and the client stopped. A second client run finished the job against the same running server."
+      "note": "first client run started the members before the seller approved the committee, so a member accept failed with CommitteeNotApproved (#13) and the client stopped. A second client run finished the job against the same running server.",
+      "memberTxs": {
+        "GDVRHKZFHPMI22TCQO6YFZPONBSEBWZO7OE6LGOHL6P3IRDLYA266NBF": {
+          "accept": "73ef85b48c102b6fba126189559a67c78f002908902f88076a5bdac017dc7388",
+          "vote": "9b33dd569e90892791f948b417998409aa39cdd3adb2ef0776037fa9c2f48315"
+        },
+        "GAIJAVBQ5GCUACKGWK5AXLDXIMVCPOXOUWNE4UY2ZZU3RMQZCORPV5H3": {
+          "accept": "9e424425491eba3e5c0950af5006f4e3f1f72b560f795919093fa87c210e6862",
+          "vote": "2ebd14399aa553b2411efc7ea802d02abb30a4e1b39a79dde33291a6b5670962"
+        }
+      }
     }
-  ]
+  ],
+  "memberTxsNote": "accept and vote are told apart by time order on Horizon, accept first"
 }

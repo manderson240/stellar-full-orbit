@@ -59,7 +59,7 @@ The diagram is in `docs/architecture_diagram.png`.
 
 ### Verification
 
-Every number below comes from a command I ran on 2026-12-15.
+Every number below comes from a command I ran on 2026-12-15, except the `npm run serve` line, which is from 2026-12-21.
 
 - `cargo test --offline -p arl-evaluator` runs 34 tests. `cargo test --offline -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
 - `npm test` runs 105 Node tests.
