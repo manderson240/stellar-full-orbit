@@ -65,13 +65,13 @@ Every number below comes from a command I ran on 2026-12-15.
 - `npm test` runs 105 Node tests.
 - `npm run check-vectors` prints "15 of 18 upstream vectors pass". The three it skips are the arbiter ruling vectors, which I did not build.
 - Mutation check: I changed the rejection rule to `rejections >= threshold` and 3 evaluator tests failed. I restored it and all 34 passed.
-- A judge can run `npm ci && npm test` with no key, and `npm run verify` with no key. On 2026-12-15 `npm run verify` exited 0 and printed `RESULT: 5 recorded jobs checked`, then five `live job N ... matches` lines read from the testnet RPC.
+- Anyone can run `npm ci && npm test` with no key, and `npm run verify` with no key. On 2026-12-15 `npm run verify` exited 0 and printed `RESULT: 5 recorded jobs checked`, then five `live job N ... matches` lines read from the testnet RPC.
 - Testnet evidence: five jobs, outcomes completed, rejected, declined, expired and expired after a late submit. Ids, wasm hashes and transaction hashes are in `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. Fees are read from Horizon and listed in the README.
 
 ### Limits
 
 - `docs/jobs.json` lists open and settle transactions only. No vote transaction hash is recorded for any of the five jobs.
-- `npm run serve` has not been exercised against the deployed contracts.
+- `npm run serve` ran against the deployed contracts on 2026-12-21 and settled job 8 as Completed. Transcript in the README.
 - Node tests run against `FakeChain`, an in-memory test double. It is not the contracts.
 - `docs/snapshot/fixture.json` is a fixture built by script. It is not a recorded testnet job.
 - No dispute layer, no bond and no member payment. `challengeWindow` and `bond` are "0", so a policy aware ARL client would refuse these terms.

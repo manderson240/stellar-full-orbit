@@ -4,7 +4,7 @@ A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, 
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) on Soroban, using the [Stellar developer docs](https://developers.stellar.org) toolchain (stellar CLI 30.0.1, soroban-sdk 30.0.0).
 
-Status on 2026-12-15: the contracts are deployed on Stellar testnet and five jobs are recorded. See Live on testnet.
+Status on 2026-12-21: the contracts are deployed on Stellar testnet, five jobs are recorded, and the seller ran against them through `npm run serve`. See Live on testnet.
 
 ![Architecture](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png)
 
@@ -41,9 +41,30 @@ npm run verify
 
 It exits 0 when all five match the chain. On 2026-12-15 it printed `RESULT: 5 recorded jobs checked` and five `live job N ... matches` lines.
 
+### The seller on testnet
+
+On 2026-12-21 I started `npm run serve` against the deployed contracts and drove one job through it from a client on the same machine. The buyer opened job 8, the served seller approved the committee and submitted, two members voted and the keeper finalized. Output, with long JSON bodies cut at the `...`:
+
+```
+$ npm run serve
+seller listening on http://127.0.0.1:8402/explain (no X-ARL-Job header answers 402 with the terms)
+
+GET /explain (no header) -> 402
+{"x402Version":2,"accepts":[{"scheme":"arl-escrow","network":"stellar:testnet","amount":"10000000",...
+buyer opened job 8 tx 5f439607a6c74514233d9e0a7e81b987ae11bd37874b704c1daf62eab8f112ad
+GET /explain X-ARL-Job: stellar:testnet:CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS:8 -> 200
+{"version":"arl-explain/1","spec_hash":"0x6863ffbafe6fbd784d836ab6ef775744bc52c722f0fafa2e776af453444fb657",...
+second request, same header, before settlement -> 409 {"error":"job already used"}
+two members accepted and voted
+keeper finalized tx 35d3015e0617011f4d5563647f811083a5cdd88701c4c9c6aca0065f3e3e6be2, kernel state Completed
+replay same header -> 402 {"x402Version":2,"accepts":[...
+```
+
+The seller's own two transactions for job 8 are `0db70db814adf3ce41e2f698da9aa46a472c9e4cdd17c2789eca31514af85b5b` and `c3fe46c936c5772307d85d7fbcc1fee37a0921b42ebb7b0d6197aa8d1617ac21`. All job 7 and job 8 hashes are in `docs/serve-check.json`. Job 7 also completed through the same server, but my first client run for it started the members before the seller approved the committee, so a member `accept` failed with `CommitteeNotApproved` (#13) and that client stopped. A second client run finished it. The client script was a scratch file and is not in this repository.
+
 The explorer pages are a JavaScript app, so a plain request cannot confirm their content. The same ids answer as JSON at `https://api.stellar.expert/explorer/testnet/contract/<id>` and `/tx/<hash>`. The `wasm` field of the three contracts equals `kernelWasmHash`, `evaluatorWasmHash` and `routerWasmHash` in `docs/deployments.json`. An invalid id returns 400 and an unknown hash returns 404 there.
 
-## For judges
+## Evidence by criterion
 
 | Organizer criterion | Evidence | Where |
 | --- | --- | --- |
@@ -52,7 +73,7 @@ The explorer pages are a JavaScript app, so a plain request cannot confirm their
 | Market fit (25) | Interoperability with an x402 scheme that is live on Base. No customer. Stated plainly | Market fit |
 | Code quality (20) | One pure `tally` function used by `vote` and `finalize`. Mutation check of the rejection rule. Vendored code kept unmodified in `vendor/`. New lines per file listed | Conformance, New lines of code |
 
-Read-only commands a judge can paste today, none needs a key:
+Read-only commands, none needs a key:
 
 ```
 npm ci && npm test
@@ -61,7 +82,7 @@ npm run verify
 npm run terms
 ```
 
-`npm run verify` and `npm run terms` read `docs/` and the public testnet RPC. Last read of live state: 2026-12-15, `npm run verify` exited 0.
+`npm run verify` and `npm run terms` read `docs/` and the public testnet RPC. Last read of live state: 2026-12-21, `npm run verify` exited 0, and every contract id and transaction hash in this README answered on `https://horizon-testnet.stellar.org` with a time after 2026-12-14 16:00Z.
 
 ## Quickstart
 
@@ -170,7 +191,7 @@ The spec's own section 7 lists four limits.
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel on the public testnet RPC and compares state and work hash with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
-| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran once against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. `npm run serve` has not been exercised against the deployed contracts. |
+| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran once against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | 3 keys run by one person. It is a protocol demonstration, not an independent committee |
 
 ## Prior art
@@ -228,6 +249,9 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - `docs/jobs.json` lists open and settle transactions only. `voteTxs` is empty for all five jobs, so no vote transaction is linked here. Approval and rejection counts are read from the evaluator contract.
 - The five jobs start at job id 2. Job 1 on the kernel is not one of them. On 2026-12-15 the kernel showed job 1 as Funded with no work hash and an expiry of 2026-12-16 15:56:28Z. It is not evidence and I make no claim about it.
 - The explorer pages cannot be confirmed by a plain request, see Live on testnet.
+- Replay protection lives in memory only. The seller keeps the job ids it already answered in a `Set` (`src/seller.mjs`), so a restart forgets them and a job still open on chain could be answered again.
+- 3 of the 18 upstream vectors do not pass: `reexec-overturned`, `overturned-without-ruling` and `ruling-flag-mismatch`. All three need the arbiter ruling, which is not built.
+- Jobs 7 and 8 come from the serve run on 2026-12-21 and are listed in `docs/serve-check.json`, not in `docs/jobs.json`. `npm run verify` checks jobs 2 to 6 only.
 
 ## Integrity checklist
 
@@ -237,6 +261,16 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - No secrets: `git grep -nE 'S[A-Z2-7]{55}'` returns nothing.
 - Deployed ids, wasm hashes and transaction hashes: `docs/deployments.json`, `docs/jobs.json`, and the table in Live on testnet. The `wasm` field of each contract on the explorer API equals the hash in `docs/deployments.json`.
 - Node packages are installed at exact versions from `package-lock.json`.
+
+## Prior work
+
+The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later: the first is `ecfef67` at 2026-12-15T04:31:47Z and the last is `fb4fd47` at 2026-12-15T16:26:02Z. List them with `git log --format='%h %aI %s'`. The contracts were deployed and all transactions sent on 2026-12-15 and 2026-12-21.
+
+Work this build uses that existed before the start:
+
+- [trionlabs/stellar-8183](https://github.com/trionlabs/stellar-8183), the ERC-8183 kernel, MIT, vendored unmodified at `97363501078154c65179208985e56ebb3b326ec7` (committed 2026-08-17) in `vendor/stellar-8183`.
+- The `arl-escrow` v0.2.0 spec and its evidence vectors from [armanalabsai/arlcoin.io](https://github.com/armanalabsai/arlcoin.io), Apache-2.0, vectors vendored unmodified at `3ce324e9487ad0ac88ce8e9537128aeea2ffe377` (committed 2026-12-11) in `vendor/arl-evidence-v0.2.0`.
+- My own design notes and prior art search from 2026-12-10 and 2026-12-11. They are prose, not code, and are not in this repository.
 
 ## New lines of code
 

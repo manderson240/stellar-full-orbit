@@ -27,8 +27,8 @@ test('the README line count table equals the real count, vendor excluded', () =>
 
 test('README has the headings the gate and the acceptance checklist read', () => {
   const md = read('README.md');
-  for (const h of ['For judges', 'Quickstart', 'How to run', 'How it works', 'Conformance', 'Spec limits on Stellar', 'Real vs mock',
-    'Limits', 'Prior art', 'Market fit', 'Tests', 'Integrity checklist', 'License']) {
+  for (const h of ['Evidence by criterion', 'Quickstart', 'How to run', 'How it works', 'Conformance', 'Spec limits on Stellar', 'Real vs mock',
+    'Limits', 'Prior art', 'Market fit', 'Tests', 'Integrity checklist', 'Prior work', 'License']) {
     assert.match(md, new RegExp(`^## ${h}$`, 'm'), h);
   }
 });
@@ -36,7 +36,7 @@ test('README has the headings the gate and the acceptance checklist read', () =>
 test('every on chain id or hash in the docs is one recorded in docs/, and each contract id is written down', () => {
   const docs = ['README.md', 'BUIDL_SUBMISSION.md', 'RUNBOOK.md', 'AGENTS.md'].filter((x) => existsSync(new URL(`../${x}`, import.meta.url)));
   const found = (t) => new Set([...t.matchAll(/\b[CG][A-Z2-7]{55}\b|\b[0-9a-f]{64}\b/g)].map((m) => m[0]));
-  const known = found(['deployments.json', 'jobs.json', 'spec.json', 'snapshot/testnet.json'].map((f) => read(`docs/${f}`)).join('\n').replace(/0x/g, ''));
+  const known = found(['deployments.json', 'jobs.json', 'spec.json', 'snapshot/testnet.json', 'serve-check.json'].map((f) => read(`docs/${f}`)).join('\n').replace(/0x/g, ''));
   known.add(PIN);
   for (const f of docs) for (const id of found(read(f))) assert.ok(known.has(id), `${f} holds ${id}, which is in no recorded file`);
   const d = JSON.parse(read('docs/deployments.json'));

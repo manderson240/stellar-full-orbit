@@ -1,0 +1,28 @@
+{
+  "network": "stellar:testnet",
+  "kernel": "CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS",
+  "evaluator": "CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS",
+  "date": "2026-12-21",
+  "server": "npm run serve on http://127.0.0.1:8402/explain",
+  "jobs": [
+    {
+      "jobId": "8",
+      "outcome": "completed",
+      "kernelState": "Completed",
+      "openTx": "5f439607a6c74514233d9e0a7e81b987ae11bd37874b704c1daf62eab8f112ad",
+      "sellerTxs": [
+        "0db70db814adf3ce41e2f698da9aa46a472c9e4cdd17c2789eca31514af85b5b",
+        "c3fe46c936c5772307d85d7fbcc1fee37a0921b42ebb7b0d6197aa8d1617ac21"
+      ],
+      "settleTx": "35d3015e0617011f4d5563647f811083a5cdd88701c4c9c6aca0065f3e3e6be2"
+    },
+    {
+      "jobId": "7",
+      "outcome": "completed",
+      "kernelState": "Completed",
+      "openTx": "f493cbcb7193f8f9a470d47bba919ff0379125211f9940525930721b501d5bb6",
+      "settleTx": "ec0944a009f65bf921b1e7cff0c905c5f2152b4c91e8ce2b4d361b9b64233e92",
+      "note": "first client run started the members before the seller approved the committee, so a member accept failed with CommitteeNotApproved (#13) and the client stopped. A second client run finished the job against the same running server."
+    }
+  ]
+}
