@@ -76,10 +76,10 @@ Every number below comes from a command I ran on 2026-12-15, except the `npm run
 - `docs/snapshot/fixture.json` is a fixture built by script. It is not a recorded testnet job.
 - No dispute layer, no bond and no member payment. `challengeWindow` and `bond` are "0", so a policy aware ARL client would refuse these terms.
 - A standard x402 client cannot pay this scheme. Only my buyer can.
-- Opening a job cost about 13.8 million stroops against a price of 10 million, and job 7 cost 107776396, so it suits larger jobs, not small calls.
+- Each recorded testnet job cost more to open, about 13.8 million stroops, than its price of 10 million, and job 7 cost 107776396. By my estimate from the deployed code at mainnet prices, a whole job costs about 0.39 XLM plus about 0.31 XLM a day of code upkeep. It suits jobs of about 10 XLM and up while mainnet's rent price stays at its minimum, where it was on 2026-12-22.
 - The `X-ARL-Job` header is not signed, so someone else can send a funded job's header first and the buyer gets a 409.
 - The committee in the five recorded jobs is three keys run by one person. It shows the protocol and is not an independent committee.
-- Market fit is interoperability only. The x402 proposal thread has no mention of Stellar and I have no customer.
+- It is for a buyer and a seller who want named reviewers to decide a job that can be checked by running it again. The x402 proposal thread has no mention of Stellar and I have no customer.
 - Other entries also let a group decide an escrow, such as Pacta (a jury for disputes) and PassGate (k of n attestors). The README compares them. The new part here is a committee evaluator for the ERC-8183 kernel that speaks `arl-escrow`.
 - Testnet only. Nothing is audited. The deployed contracts were built with Rust 1.93.0, and a rebuild with 1.100.1 gave other wasm hashes.
 

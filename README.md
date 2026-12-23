@@ -228,7 +228,34 @@ Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stell
 
 ## Market fit
 
-Interoperability, not demand. A service that already speaks `arl-escrow` on Base can offer the same terms on Stellar. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
+**Who it is for.** A buyer and a seller who agree on a job whose result others can check by running it again, and who do not want either side to be the judge. The buyer names 3 to 7 reviewers and how many must agree. The money moves when they do, or goes back. For a job worth less than about 10 XLM a direct payment is the better choice, for the reason below.
+
+**What a job costs.** Fees set the smallest job this makes sense for, so I measured them. Almost all of the cost is storage rent, not computation.
+
+| Prices from | Open | Accept, submit and vote | Settle | Whole job | Code upkeep per day |
+| --- | --- | --- | --- | --- | --- |
+| mainnet settings | 2678324 | 172041 | 1057633 | 3907998 | 3144329 |
+| testnet settings | 3623900 | 183741 | 229079 | 4036720 | 3513373 |
+
+Values are stroops, for an approved job with 3 members and 2 votes. These are estimates from the deployed contract code run in the SDK's test host, with rent settings read from each network on 2026-12-22. Nothing here ran on mainnet. The code upkeep is paid by the next job after a quiet spell, so jobs on the same day share it. Job 7 opened 94784 ledgers after the job before it and cost 107776396. Job 8 opened 13 ledgers later and cost 30388300. The upkeep estimate is about 18 percent above what that difference implies. Transaction size and history fees are left out.
+
+At those mainnet prices a day with one job costs 0.39 XLM for the job plus 0.31 XLM of upkeep, about 0.71 XLM. That is 5 percent of a 14 XLM job. With ten jobs in a day the upkeep is split ten ways and each costs about 0.42 XLM, or 5 percent of an 8.4 XLM job. The 1 XLM jobs recorded on testnet are far below that and only show the protocol.
+
+The rent price is the main risk. It rises with the network's stored state. On 2026-12-22 mainnet held about 57 percent of its target and sat at the minimum price. At the full target the price is ten times higher, and a single job in a day would cost about 6.9 XLM. The recorded testnet jobs cost more than the table because, I infer, testnet's price was higher on those days. I did not record the price then. The open call simulated on testnet on 2026-12-22 asked for 9177082, including 33864 quiet ledgers of upkeep and the RPC's safety margin.
+
+To repeat the table you need Rust and the stellar CLI. Fetch the three deployed contracts and run the report:
+
+```
+mkdir -p /tmp/wasm
+for c in kernel:CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS evaluator:CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS router:CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2; do
+  stellar contract fetch --network testnet --id "${c#*:}" --out-file "/tmp/wasm/${c%%:*}.wasm"
+done
+WASM_DIR=/tmp/wasm cargo test --locked -p arl-router fee_report -- --ignored --nocapture
+```
+
+**Why not a shared signature account.** If the reviewers can simply co-sign one payment, a Stellar multisig account is cheaper and simpler. This contract adds a deadline after which anyone can trigger the buyer's refund, a recorded vote for the exact work hash, and a different committee for each job without setting up a new account.
+
+**Why Stellar, and what is missing.** A service that already speaks `arl-escrow` on Base can offer the same terms on Stellar. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
 
 The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15, read through the GitHub API. Its five distinct commenters are the author (armanalabsai), a second implementer on Base (kemppelinvestments-del for AgentKoin), two independent checkers (TheAliphant replayed an AgentKoin job, babyblueviper1 recomputed the arl-evidence vectors) and zambodotdev, who reviewed the spec. It has 0 mentions of Stellar or Soroban. There is no paying customer and no stated Stellar demand.
 
@@ -247,7 +274,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 
 - No dispute layer. No challenge window, no bond. Members are not paid and post no bond.
 - A buyer who controls `n - threshold + 1` members gets free service.
-- Opening a job costs more than the work it pays for. The open transaction cost about 13.8 million stroops for each of the five jobs, against a price of 10 million, and job 7 cost 107776396. It would suit larger jobs, not small calls.
+- Opening each recorded testnet job cost more than the work it paid for: about 13.8 million stroops against a price of 10 million, and 107776396 for job 7. Market fit gives the job size where the cost makes sense.
 - The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer and the buyer gets a 409.
 - A standard x402 client cannot pay this scheme. Only my buyer can.
 - After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.
@@ -295,7 +322,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | contracts/evaluator/src/lib.rs | 476 |
 | contracts/evaluator/src/test.rs | 745 |
 | contracts/router/src/lib.rs | 156 |
-| contracts/router/src/test.rs | 257 |
+| contracts/router/src/test.rs | 331 |
 | src/arl-job.mjs | 33 |
 | src/buyer.mjs | 47 |
 | src/chain.mjs | 32 |
@@ -332,7 +359,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/seller.test.mjs | 143 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 105 |
-| total | 4200 |
+| total | 4274 |
 
 ## Future roadmap
 

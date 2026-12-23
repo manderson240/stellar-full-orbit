@@ -255,3 +255,77 @@ fn a_job_opened_through_the_router_settles_through_the_evaluator() {
         BUDGET
     );
 }
+
+/// Fee report on the compiled contracts, for the costs in README's Market fit. Prints numbers
+/// and checks nothing, so it is ignored by default. How to run it is in README.
+#[test]
+#[ignore]
+fn fee_report() {
+    let dir = std::env::var("WASM_DIR").expect("WASM_DIR");
+    let wasm = |n: &str| std::fs::read(std::format!("{dir}/{n}.wasm")).expect("wasm");
+    // Stroops for one whole approved job, by stage: rent, then every other fee.
+    let run = |min_ttl: u32, price: i64, idle: u32| -> [[i64; 2]; 3] {
+        let mut f = F::new();
+        f.env.cost_estimate().disable_resource_limits();
+        f.env.ledger().with_mut(|l| {
+            l.min_persistent_entry_ttl = min_ttl;
+            l.max_entry_ttl = 3_110_400;
+            l.sequence_number = 1_000;
+        });
+        let admin = Address::generate(&f.env);
+        let env = f.env.clone();
+        f.kernel = env.register(wasm("kernel").as_slice(), (admin, f.token.clone()));
+        f.eval = env.register(wasm("evaluator").as_slice(), (f.kernel.clone(),));
+        f.router = env.register(
+            wasm("router").as_slice(),
+            (f.kernel.clone(), f.eval.clone()),
+        );
+        f.open();
+        env.ledger().with_mut(|l| l.sequence_number += idle);
+        let cost = || {
+            let e = env.cost_estimate();
+            let (used, fee) = (e.resources(), e.fee());
+            let rent = used.persistent_rent_ledger_bytes * price / (1024 * 1215);
+            // Temporary rent is the nonce of the mocked signature. An account's own signature has none.
+            let other = fee.total - fee.persistent_entry_rent - fee.temporary_entry_rent;
+            [rent, other]
+        };
+        let id = f.open();
+        let open = cost();
+        let eval = Eval::new(&env, &f.eval);
+        let mut votes = [0i64; 2];
+        let mut add = || {
+            let c = cost();
+            votes[0] += c[0];
+            votes[1] += c[1];
+        };
+        eval.approve_committee(&id);
+        add();
+        for m in &f.members {
+            eval.accept(&id, m);
+            add();
+        }
+        CommerceClient::new(&env, &f.kernel).submit(&id, &h(&env, 9), &Bytes::new(&env));
+        add();
+        for m in &f.members[..2] {
+            eval.vote(&id, m, &true, &h(&env, 9), &h(&env, 1));
+            add();
+        }
+        eval.finalize(&id);
+        [open, votes, cost()]
+    };
+    const DAY: u32 = 17_280;
+    // Minimum persistent TTL and rent price per KB, read from each network on 2026-12-22.
+    for (net, min_ttl, price) in [("testnet", 120_960, 1_117), ("mainnet", 2_073_600, 1_000)] {
+        let (busy, quiet) = (run(min_ttl, price, 0), run(min_ttl, price, DAY));
+        for (i, stage) in ["open", "votes", "settle"].iter().enumerate() {
+            let [rent, other] = busy[i];
+            // The network charges a third for contract code. The estimate above does not.
+            let upkeep = (quiet[i][0] - rent) / 3;
+            std::println!(
+                "{net} {stage}: {} per job (rent {rent}), plus {upkeep} per day since the last job",
+                rent + other
+            );
+        }
+    }
+}
