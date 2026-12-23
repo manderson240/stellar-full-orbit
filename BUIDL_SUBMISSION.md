@@ -76,7 +76,7 @@ Every number below comes from a command I ran on 2026-12-15, except the `npm run
 - `docs/snapshot/fixture.json` is a fixture built by script. It is not a recorded testnet job.
 - No dispute layer, no bond and no member payment. `challengeWindow` and `bond` are "0", so a policy aware ARL client would refuse these terms.
 - A standard x402 client cannot pay this scheme. Only my buyer can.
-- Opening a job cost about 13.8 million stroops against a price of 10 million, so it suits larger jobs, not small calls.
+- Opening a job cost about 13.8 million stroops against a price of 10 million, and job 7 cost 107776396, so it suits larger jobs, not small calls.
 - The `X-ARL-Job` header is not signed, so someone else can send a funded job's header first and the buyer gets a 409.
 - The committee in the five recorded jobs is three keys run by one person. It shows the protocol and is not an independent committee.
 - Market fit is interoperability only. The x402 proposal thread has no mention of Stellar and I have no customer.

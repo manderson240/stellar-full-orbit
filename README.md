@@ -345,7 +345,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
 - Public repo with this README, How to run and the honesty sections above.
 - Contract ids and transaction hashes: Live on testnet above.
-- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 155 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
+- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 160 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
 
 ## License
 
