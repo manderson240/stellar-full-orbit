@@ -1,6 +1,6 @@
 # Stellar Full Orbit: a committee evaluator for ERC-8183 jobs on Soroban
 
-A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, and anyone can check the result with no key. I built the part that stellar-8183 lists as a non-goal: an evaluator contract that settles an ERC-8183 job only after the committee has voted, and a router that opens a funded job in one buyer signature. Five real testnet jobs cover every outcome, and `npm run verify` checks them against the chain. Around the contracts sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller, a buyer, a committee member and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that three members re-run before the money moves.
+A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, and anyone can check the result with no key. I built the part that stellar-8183 lists as a non-goal: an evaluator contract that settles an ERC-8183 job only after the committee has voted, and a router that opens a funded job in one buyer signature. Five real testnet jobs cover five outcomes, and `npm run verify` checks them against the chain. Around the contracts sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller, a buyer, a committee member and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that three members re-run before the money moves.
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) on Soroban, using the [Stellar developer docs](https://developers.stellar.org) toolchain (stellar CLI 30.0.1, soroban-sdk 30.0.0).
 
@@ -12,7 +12,7 @@ Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/ma
 
 ## Live on testnet
 
-Deployed on Stellar testnet on 2026-12-15. A k-of-n committee decides on chain whether the money is released. Five real jobs cover every outcome: completed, rejected, declined, expired, and expired after a late submit. Anyone can check them against the chain with no key.
+Deployed on Stellar testnet on 2026-12-15. A k-of-n committee decides on chain whether the money is released. Five real testnet jobs cover five outcomes: completed, rejected, declined, expired, and expired after a late submit. A vote window that times out is covered only by a contract test. Anyone can check them against the chain with no key.
 
 | Contract | Id |
 | --- | --- |
@@ -39,7 +39,7 @@ npm ci
 npm run verify
 ```
 
-It exits 0 when all five match the chain. On 2026-12-15 it printed `RESULT: 5 recorded jobs checked` and five `live job N ... matches` lines.
+It exits 0 when all five match the chain. The live check compares the kernel state, the work hash, the committee size, the threshold and the vote counts. Settle transaction hashes come from the snapshot. On 2026-12-23 it printed `RESULT: 5 recorded jobs checked` and five `live job N ... matches` lines.
 
 ### The seller on testnet
 
@@ -86,7 +86,7 @@ npm run terms
 
 ## Quickstart
 
-Run the commands in How to run below. `npm test` is the one that matters first. Real output from this clone on 2026-12-15, no key:
+Run the commands in How to run below. `npm test` is the one that matters first. Real output, no key. `check-vectors` is from 2026-12-15 and `verify` from 2026-12-23:
 
 ```
 $ npm run check-vectors
@@ -125,11 +125,11 @@ testnet.json: recorded (5 jobs)
   job 5 expired                   deliverable n/a      tally n/a      settle tx 828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c
   job 6 expired-after-late-submit deliverable matches  tally n/a      settle tx b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472
 RESULT: 5 recorded jobs checked
-  live job 2: kernel Completed, snapshot completed matches
-  live job 3: kernel Rejected, snapshot rejected matches
-  live job 4: kernel Rejected, snapshot declined matches
-  live job 5: kernel Expired, snapshot expired matches
-  live job 6: kernel Expired, snapshot expired-after-late-submit matches
+  live job 2: kernel Completed, snapshot completed, votes 2 yes 0 no, matches
+  live job 3: kernel Rejected, snapshot rejected, votes 0 yes 2 no, matches
+  live job 4: kernel Rejected, snapshot declined, votes 0 yes 0 no, matches
+  live job 5: kernel Expired, snapshot expired, votes 0 yes 0 no, matches
+  live job 6: kernel Expired, snapshot expired-after-late-submit, votes 0 yes 0 no, matches
 ```
 
 ## How to run
@@ -151,7 +151,7 @@ npm run demo
 npm run terms
 ```
 
-`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --offline --workspace`, and `stellar contract build` to build the wasm.
+`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. `npm run serve` needs your own keys. It listens on port 8402 unless `PORT` is set. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --locked --workspace`, and `stellar contract build` to build the wasm.
 
 ## How it works
 
@@ -159,7 +159,7 @@ npm run terms
 2. The seller answers an unpaid request with a 402 body in the `arl-escrow` terms. After the job exists it runs the checks of spec section 3, calls `approve_committee`, runs the policy and answers with `X-ARL-Job` and `X-ARL-Deliverable`.
 3. Each member calls `accept`, reads the spec bytes from the evaluator, re-runs the `explain_tx/1` policy against a pinned Horizon, and calls `vote`. A member never sees the seller's bytes. It compares its own deliverable with the work hash the kernel holds.
 4. The seller calls the kernel `submit` once `threshold` members accepted, and only if `now + voteWindow + margin < expires_at`.
-5. Anyone calls `finalize`. Approvals reaching the threshold call `kernel.complete`. Rejections above `n - threshold` call `kernel.reject`. A window that ends with no decision also refunds. A decided approval that nobody finalizes before `expires_at` loses to the kernel refund, so the member process also runs a keeper (`runKeeper` in `src/member.mjs`) that calls `finalize` for anyone.
+5. Anyone calls `finalize`. Approvals reaching the threshold call `kernel.complete`. Rejections above `n - threshold` call `kernel.reject`. A window that ends with no decision also refunds. A decided approval that nobody finalizes before `expires_at` can lose the race to the kernel refund, so the member process also runs a keeper (`runKeeper` in `src/member.mjs`) that calls `finalize` for anyone.
 
 The deliverable is `keccak256` of the RFC 8785 bytes of the result manifest. The buyer accepts a response body only if its keccak256 equals the work hash stored in the kernel.
 
@@ -174,7 +174,7 @@ This is the `arl-escrow` v0.2.0 wire format and committee decision rules, withou
 - Extension, not verbatim: `X-ARL-Job` is `<network>:<contract>:<job id>`, for example `stellar:testnet:C...:17`, read from the right because the CAIP-2 network holds a colon. The spec form has three parts and a numeric chain id.
 - Rejection rule follows upstream: rejected only once the threshold can no longer be reached, `rejections > n - threshold`. Approvals must name the kernel work hash. A rejection may name the zero hash or that work hash.
 - Upstream vectors: `npm run check-vectors` prints "15 of 18 upstream vectors pass, out of scope: reexec-overturned, overturned-without-ruling, ruling-flag-mismatch". The vendored file's sha256 is `cb57bd0f70a3fc74dc52159e69ab0d191877dbc411e12ccc90ece952d1525a2f`, upstream arlcoin.io commit `3ce324e948`, Apache-2.0 notice in `vendor/arl-evidence-v0.2.0/LICENSE`. The port covers the settlement binding and committee decision checks. It does not port the document schema checks (`parseTask`, `parseProof`, `parsePolicy`).
-- All 18 upstream vectors use n=3 and threshold 2, where the old rule `rejections >= threshold` and the upstream rule agree. No vector can tell them apart, so my own tests do: `rule_n4_t3_two_rejections_decide_rejected` and `rule_n5_t2_two_rejections_stay_pending_and_early_finalize_reverts`. I changed the rule to `rejections >= threshold` once and ran `cargo test --offline -p arl-evaluator`. Three tests failed (the `tally` unit test and those two). I restored it and all 34 passed.
+- All 18 upstream vectors use n=3 and threshold 2, where the old rule `rejections >= threshold` and the upstream rule agree. No vector can tell them apart, so my own tests do: `rule_n4_t3_two_rejections_decide_rejected` and `rule_n5_t2_two_rejections_stay_pending_and_early_finalize_reverts`. I changed the rule to `rejections >= threshold` once and ran `cargo test --locked -p arl-evaluator`. Three tests failed (the `tally` unit test and those two). I restored it and all 34 passed.
 
 ## Spec limits on Stellar
 
@@ -185,7 +185,7 @@ The spec's own section 7 lists four limits.
 | Several transactions and gas for the client | `router.open` covers four kernel and evaluator calls under one buyer signature | In-env test `one_signature_covers_the_whole_open`. On testnet, job 2 opened in one transaction (`a158f729`, 1 operation, fee 13849402 stroops) |
 | Terms do not carry `asset` | `extra.asset` is the token contract id and the buyer checks it against `kernel.get_token()` | Buyer test `asset pin: extra.asset must equal kernel.get_token()` |
 | Committee acceptance is a transaction of its own | Unchanged here: `approve_committee` and each `accept` are separate calls. Folding the provider's approval into `router.open` is untested | none yet |
-| Settlement takes the vote window | Unchanged in principle. Job 2 settled 55 seconds after its open transaction because approvals reached the threshold. A job that nobody decides waits for the window | Ledgers 6265476 to 6265487 in `Live on testnet` |
+| Settlement takes the vote window | Unchanged in principle. Job 2 settled 55 seconds after its open transaction because approvals reached the threshold. A job that nobody decides waits for the window | Job 2's open and settle transactions in Live on testnet, ledgers 6265476 and 6265487 on Horizon |
 
 ## Real vs mock
 
@@ -196,7 +196,7 @@ The spec's own section 7 lists four limits.
 | Node tests for seller, buyer and member | Run against `FakeChain`, an in-memory test double in `test/helpers.mjs`. It is not the contracts. |
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
-| Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel on the public testnet RPC and compares state and work hash with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
+| Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran once against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | 3 keys run by one person. It is a protocol demonstration, not an independent committee |
 
@@ -230,15 +230,15 @@ Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stell
 
 Interoperability, not demand. A service that already speaks `arl-escrow` on Base can offer the same terms on Stellar. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
 
-The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15, read through the GitHub API. Among its six distinct commenters are the author (armanalabsai), a second implementer on Base (kemppelinvestments-del for AgentKoin) and two independent checkers (TheAliphant replayed an AgentKoin job, babyblueviper1 recomputed the arl-evidence vectors). zambodotdev also reviewed the spec. It has 0 mentions of Stellar or Soroban. There is no paying customer and no stated Stellar demand.
+The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15, read through the GitHub API. Its five distinct commenters are the author (armanalabsai), a second implementer on Base (kemppelinvestments-del for AgentKoin), two independent checkers (TheAliphant replayed an AgentKoin job, babyblueviper1 recomputed the arl-evidence vectors) and zambodotdev, who reviewed the spec. It has 0 mentions of Stellar or Soroban. There is no paying customer and no stated Stellar demand.
 
 ## Tests
 
 | Suite | Command | Count |
 | --- | --- | --- |
-| Evaluator | `cargo test --offline -p arl-evaluator` | 34 |
-| Router | `cargo test --offline -p arl-router` | 5 |
-| Vendored kernel, upstream's own | `cargo test --offline -p stellar-8183-commerce` | 27 |
+| Evaluator | `cargo test --locked -p arl-evaluator` | 34 |
+| Router | `cargo test --locked -p arl-router` | 5 |
+| Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
 | Node | `npm test` | 105 |
 
 The Node suite includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
@@ -247,6 +247,8 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 
 - No dispute layer. No challenge window, no bond. Members are not paid and post no bond.
 - A buyer who controls `n - threshold + 1` members gets free service.
+- Opening a job costs more than the work it pays for. The open transaction cost about 13.8 million stroops for each of the five jobs, against a price of 10 million, and job 7 cost 107776396. It would suit larger jobs, not small calls.
+- The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer and the buyer gets a 409.
 - A standard x402 client cannot pay this scheme. Only my buyer can.
 - After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.
 - My design choice: the vote window starts at the first `vote`, because the kernel stores no submit time. A submitted job that nobody votes on can only be refunded by the kernel's `claim_refund` after expiry.
@@ -316,7 +318,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/serve.mjs | 40 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
-| src/verify.mjs | 104 |
+| src/verify.mjs | 107 |
 | test/adapters.test.mjs | 236 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
@@ -329,8 +331,8 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/record-jobs.test.mjs | 123 |
 | test/seller.test.mjs | 143 |
 | test/terms.test.mjs | 77 |
-| test/verify.test.mjs | 97 |
-| total | 4189 |
+| test/verify.test.mjs | 105 |
+| total | 4200 |
 
 ## Future roadmap
 

@@ -53,7 +53,7 @@ npm run record-jobs
 
 It runs about 8 minutes, because two jobs must pass their 150 second expiry. Expected log: `approved: opened job N`, `N: completed, kernel state Completed`, then `rejected` (kernel state Rejected), `declined` (Rejected), `expired` (Expired) and `late-submit` (Expired), and the closing line `five jobs recorded.`
 
-It writes `docs/jobs.json` (ids, outcomes, open, vote and settle tx hashes) and `docs/snapshot/testnet.json`. Each job is written as soon as it ends, and `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the missing kinds. Without `--resume` it refuses to run over a jobs.json that already holds jobs. With `--resume` it refuses unless the jobs file and the snapshot name the same network, kernel and evaluator as `docs/deployments.json`.
+It writes `docs/jobs.json` (ids, outcomes, open and settle tx hashes) and `docs/snapshot/testnet.json`. Each job is written as soon as it ends, and `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the missing kinds. Without `--resume` it refuses to run over a jobs.json that already holds jobs. With `--resume` it refuses unless the jobs file and the snapshot name the same network, kernel and evaluator as `docs/deployments.json`.
 
 ## 5. Verify and replay
 

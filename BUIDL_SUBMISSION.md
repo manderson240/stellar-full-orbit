@@ -59,14 +59,14 @@ The diagram is in `docs/architecture_diagram.png`.
 
 ### Verification
 
-Every number below comes from a command I ran on 2026-12-15, except the `npm run serve` line, which is from 2026-12-21.
+Every number below comes from a command I ran on 2026-12-15, except the `npm run serve` line, which is from 2026-12-21, and the `npm run verify` line, which is from 2026-12-23.
 
-- `cargo test --offline -p arl-evaluator` runs 34 tests. `cargo test --offline -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
+- `cargo test --locked -p arl-evaluator` runs 34 tests. `cargo test --locked -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
 - `npm test` runs 105 Node tests.
 - `npm run check-vectors` prints "15 of 18 upstream vectors pass". The three it skips are the arbiter ruling vectors, which I did not build.
 - Mutation check: I changed the rejection rule to `rejections >= threshold` and 3 evaluator tests failed. I restored it and all 34 passed.
-- Anyone can run `npm ci && npm test` with no key, and `npm run verify` with no key. On 2026-12-15 `npm run verify` exited 0 and printed `RESULT: 5 recorded jobs checked`, then five `live job N ... matches` lines read from the testnet RPC.
-- Testnet evidence: five jobs, outcomes completed, rejected, declined, expired and expired after a late submit. Ids, wasm hashes and transaction hashes are in `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. Fees are read from Horizon and listed in the README.
+- Anyone can run `npm ci && npm test` with no key, and `npm run verify` with no key. On 2026-12-23 `npm run verify` exited 0 and printed `RESULT: 5 recorded jobs checked`, then five `live job N ... matches` lines read from the testnet RPC.
+- Testnet evidence: five jobs, outcomes completed, rejected, declined, expired and expired after a late submit. A vote window that times out is covered only by a contract test. Ids, wasm hashes and transaction hashes are in `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. Fees are read from Horizon and listed in the README.
 
 ### Limits
 
@@ -76,6 +76,8 @@ Every number below comes from a command I ran on 2026-12-15, except the `npm run
 - `docs/snapshot/fixture.json` is a fixture built by script. It is not a recorded testnet job.
 - No dispute layer, no bond and no member payment. `challengeWindow` and `bond` are "0", so a policy aware ARL client would refuse these terms.
 - A standard x402 client cannot pay this scheme. Only my buyer can.
+- Opening a job cost about 13.8 million stroops against a price of 10 million, so it suits larger jobs, not small calls.
+- The `X-ARL-Job` header is not signed, so someone else can send a funded job's header first and the buyer gets a 409.
 - The committee in the five recorded jobs is three keys run by one person. It shows the protocol and is not an independent committee.
 - Market fit is interoperability only. The x402 proposal thread has no mention of Stellar and I have no customer.
 - Other entries also let a group decide an escrow, such as Pacta (a jury for disputes) and PassGate (k of n attestors). The README compares them. The new part here is a committee evaluator for the ERC-8183 kernel that speaks `arl-escrow`.
