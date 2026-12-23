@@ -228,7 +228,7 @@ Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stell
 
 ## Market fit
 
-**Who it is for.** A buyer and a seller who agree on a job whose result others can check by running it again, and who do not want either side to be the judge. The buyer names 3 to 7 reviewers and how many must agree. The seller approves that list before work starts. The money moves when they do, or goes back. For small jobs a direct payment is the better choice, for the reason below.
+**Who it is for.** A buyer and a seller who agree on a job whose result others can check by running it again, and who do not want either side to be the judge. The buyer names 3 to 7 reviewers and how many must agree. The seller approves that list before work starts. The money moves when enough reviewers agree, or goes back. For small jobs a direct payment is the better choice, for the reason below.
 
 **What a job costs.** Fees set the smallest job this makes sense for, so I measured them. Almost all of the cost is storage rent, not computation.
 
