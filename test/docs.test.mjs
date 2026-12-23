@@ -11,7 +11,7 @@ const section = (md, heading) => {
   return m[1].trim();
 };
 
-// The gate refuses a tracked AGENTS.md, so it may exist only as an untracked local file.
+// AGENTS.md is optional. A local copy must repeat the README section word for word.
 // The test always runs: with AGENTS.md absent it still checks the README section exists.
 test('How to run is in README.md and identical in AGENTS.md when that file is present', () => {
   const a = section(read('README.md'), 'How to run');
@@ -25,7 +25,7 @@ test('the README line count table equals the real count, vendor excluded', () =>
   assert.ok(read('README.md').includes(table(rows)), 'run `npm run loc` and paste the table');
 });
 
-test('README has the headings the gate and the acceptance checklist read', () => {
+test('README has every section a reader is pointed to', () => {
   const md = read('README.md');
   for (const h of ['Evidence by criterion', 'Quickstart', 'How to run', 'How it works', 'Conformance', 'Spec limits on Stellar', 'Real vs mock',
     'Limits', 'Prior art', 'Market fit', 'Tests', 'Integrity checklist', 'Prior work', 'License']) {
