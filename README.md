@@ -1,6 +1,6 @@
 # Stellar Full Orbit: a committee evaluator for ERC-8183 jobs on Soroban
 
-A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, and anyone can check the result with no key. I built the part that stellar-8183 lists as a non-goal: an evaluator contract that settles an ERC-8183 job only after the committee has voted, and a router that opens a funded job in one buyer signature. Five real testnet jobs cover five outcomes, and `npm run verify` checks them against the chain. Around the contracts sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller, a buyer, a committee member and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that three members re-run before the money moves.
+A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, and anyone can check the result with no key. I built the part that stellar-8183 lists as a non-goal: an evaluator contract that pays only after the committee approves and refunds on a rejection, a timed out vote or a seller decline, and a router that opens a funded job in one buyer signature. Five real testnet jobs cover five outcomes, and `npm run verify` checks them against the chain. Around the contracts sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller you can start, the buyer's checks, a committee member function and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that at least two of three members must approve before the seller is paid.
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) on Soroban, using the [Stellar developer docs](https://developers.stellar.org) toolchain (stellar CLI 30.0.1, soroban-sdk 30.0.0).
 
@@ -151,17 +151,17 @@ npm run demo
 npm run terms
 ```
 
-`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. `npm run serve` needs your own keys. It listens on port 8402 unless `PORT` is set. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --locked --workspace`, and `stellar contract build` to build the wasm.
+`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. `npm run serve` needs the six key aliases in RUNBOOK.md and your own deployment in `docs/deployments.json`. It listens on port 8402 unless `PORT` is set. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --locked --workspace`, and `stellar contract build` to build the wasm.
 
 ## How it works
 
 1. The buyer calls `router.open`. One signature covers `create_job`, `configure`, `set_budget` and `fund` on the kernel and the evaluator. The kernel `desc` is `arl-task:0x<task hash> <spec uri>`.
-2. The seller answers an unpaid request with a 402 body in the `arl-escrow` terms. After the job exists it runs the checks of spec section 3, calls `approve_committee`, runs the policy and answers with `X-ARL-Job` and `X-ARL-Deliverable`.
-3. Each member calls `accept`, reads the spec bytes from the evaluator, re-runs the `explain_tx/1` policy against a pinned Horizon, and calls `vote`. A member never sees the seller's bytes. It compares its own deliverable with the work hash the kernel holds.
+2. The seller answers an unpaid request with a 402 body in the `arl-escrow` terms. After the job exists it runs the checks of spec section 3, runs the policy, calls `approve_committee` and answers with the full result, `X-ARL-Job` and `X-ARL-Deliverable`. The answer goes out before any member votes and before its hash is on chain.
+3. Each member calls `accept`, reads the spec bytes from the evaluator, re-runs the `explain_tx/1` policy against a pinned Horizon, and calls `vote`. My member code never reads the seller's answer. The contract cannot stop a member from seeing it or from copying the public work hash. My member code compares its own deliverable with the work hash the kernel holds.
 4. The seller calls the kernel `submit` once `threshold` members accepted, and only if `now + voteWindow + margin < expires_at`.
-5. Anyone calls `finalize`. Approvals reaching the threshold call `kernel.complete`. Rejections above `n - threshold` call `kernel.reject`. A window that ends with no decision also refunds. A decided approval that nobody finalizes before `expires_at` can lose the race to the kernel refund, so the member process also runs a keeper (`runKeeper` in `src/member.mjs`) that calls `finalize` for anyone.
+5. Anyone calls `finalize`. Approvals reaching the threshold call `kernel.complete`. Rejections above `n - threshold` call `kernel.reject`. A window that ends with no decision also refunds. A decided approval that nobody finalizes before `expires_at` can lose the race to the kernel refund, so someone has to call `finalize` in time. I wrote `runKeeper` in `src/member.mjs` for this. In this repository only `npm run record-jobs` runs it.
 
-The deliverable is `keccak256` of the RFC 8785 bytes of the result manifest. The buyer accepts a response body only if its keccak256 equals the work hash stored in the kernel.
+The deliverable is `keccak256` of the RFC 8785 bytes of the result manifest. My buyer check `acceptBody` accepts a response body only if its keccak256 equals the work hash stored in the kernel. It is tested, but no program in this repository runs it.
 
 Data structures: one persistent `Cfg(job_id)` entry and one `Spec(job_id)` entry per job, found by key. Votes are bit masks over the committee order, so a double vote is one bit test. There is no list of jobs or users anywhere in storage, so no call's cost grows with past use. Fees read from Horizon are in Live on testnet.
 
@@ -198,7 +198,7 @@ The spec's own section 7 lists four limits.
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran once against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
-| Committee in the five recorded jobs | 3 keys run by one person. It is a protocol demonstration, not an independent committee |
+| Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
 ## Prior art
 
@@ -228,7 +228,7 @@ Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stell
 
 ## Market fit
 
-**Who it is for.** A buyer and a seller who agree on a job whose result others can check by running it again, and who do not want either side to be the judge. The buyer names 3 to 7 reviewers and how many must agree. The seller approves that list before work starts. The money moves when enough reviewers agree, or goes back. For small jobs a direct payment is the better choice, for the reason below.
+**Who it is for.** A buyer and a seller who agree on a job whose result others can check by running it again, and who do not want either side to be the judge. A job names 3 to 7 reviewers and how many must agree. In my seller the terms carry that list and the buyer signs it on chain. No reviewer can accept until the seller approves it on chain. The money moves when enough reviewers agree, or goes back. For small jobs a direct payment is the better choice, for the reason below.
 
 **What a job costs.** Fees set the smallest job this makes sense for, so I measured them. Almost all of the cost is storage rent, not computation.
 
@@ -274,12 +274,16 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 
 - No dispute layer. No challenge window, no bond. Members are not paid and post no bond.
 - A buyer who controls `n - threshold + 1` members gets free service.
+- A seller who controls `threshold` members can be paid for wrong work. The contract cannot prove that a member did the work, because the work hash is public and can be copied into a yes vote.
+- The seller sends the full answer before any vote. A buyer keeps it even if the job ends in a refund.
+- An approved job that nobody finalizes before `expires_at` can still be refunded.
 - Opening each recorded testnet job cost more than the work it paid for. The five jobs of 2026-12-15 cost about 13.8 million stroops each against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. Market fit gives the job size where the cost makes sense.
 - The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer and the buyer gets a 409.
-- A standard x402 client cannot pay this scheme. Only my buyer can.
+- A standard x402 client cannot pay this scheme. A buyer has to open the job on chain with `router.open` or the four separate calls. In this repository only `npm run record-jobs` does that. `src/buyer.mjs` checks terms and answers and never opens or funds a job.
+- Only the seller has a start command. I ship no command that starts a buyer or a member on its own, and the served seller sells one fixed request with one fixed member list.
 - After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.
 - My design choice: the vote window starts at the first `vote`, because the kernel stores no submit time. A submitted job that nobody votes on can only be refunded by the kernel's `claim_refund` after expiry.
-- My design choice: `spec_hash` is stored as given and the contract does not check it against the spec bytes. The hash function is not pinned, and I would rather state no check than an unproven one. Members and the seller compare it.
+- My design choice: `spec_hash` is stored as given and the contract does not check it against the spec bytes. The hash function is not pinned, and I would rather state no check than an unproven one. The seller compares it with the hash in its terms. Neither the seller nor my member code checks it against the spec bytes.
 - My design choice: a member must `accept` before it can `vote`.
 - The manifest stays off chain. `verify` can show that recorded manifests match the chain, not that the buyer received them.
 - Only small deterministic results. The policy is `explain_tx/1`, one transaction summary.

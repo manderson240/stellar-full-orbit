@@ -13,9 +13,9 @@ This is the text I paste into the DoraHacks build form, kept in the repo so it s
 Stellar Full Orbit
 ```
 
-### Brief description (112 characters)
+### Brief description (144 characters)
 ```text
-A Soroban committee evaluator for stellar-8183 jobs. Members vote on chain and one signature opens a funded job.
+Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money.
 ```
 
 ### Tags
@@ -44,47 +44,53 @@ Mike Anderson
 
 ## Description
 
-### Why I built this
+### The problem
 
-The stellar-8183 kernel holds money for a job and lets one trusted address decide the outcome. Its README lists threshold evaluators as a non-goal. The x402 `arl-escrow` v0.2.0 proposal describes a committee that decides, but only for Base. I wanted to see whether a committee evaluator fits on Soroban, and whether one buyer signature can open the whole job.
+Software now buys small jobs from other software: a data lookup, a report, a check on a transaction. The buyer often cannot tell whether the answer is right. If it pays first, a bad seller keeps the money. If it pays later, a bad buyer may never pay. Many escrows hand the decision to one trusted address, so both sides have to trust that one party.
 
-### How it works
+### What I built
 
-- `contracts/router` has one function, `open`. It creates, configures, budgets and funds a kernel job under a single buyer signature.
-- `contracts/evaluator` is the kernel's evaluator. Members `accept`, re-run the `explain_tx/1` policy against a pinned Horizon, and `vote`. `finalize` calls `kernel.complete` when approvals reach the threshold and `kernel.reject` when rejections exceed `n - threshold`.
-- `src/` holds the x402 side: terms builder and parser, the `X-ARL-Job` header parser, a seller that runs the spec section 3 checks, a buyer that pins asset, kernel and `keccak256(body)`, and a member process.
-- `vendor/` holds the kernel at `97363501078154c65179208985e56ebb3b326ec7` and the upstream arl-evidence vectors at `3ce324e9487ad0ac88ce8e9537128aeea2ffe377`, both unmodified.
+Stellar Full Orbit lets a small group decide. A job names 3 to 7 reviewers and how many must agree. The buyer signs that list on chain, and no reviewer can accept the job until the seller approves the list too. Once enough reviewers vote yes, anyone can release the money to the seller. If they reject the work, or the job reaches its deadline before the money is released, the buyer can get it back.
 
-The diagram is in `docs/architecture_diagram.png`.
+It is for people who trade work that can be checked by doing it again, and who do not want either side to be the judge.
 
-### Verification
+### See it work
 
-Every number below comes from a command I ran on 2026-12-15, except the job 7 and 8 costs, which date from 2026-12-21, the cost estimates, from 2026-12-22, the `npm run serve` line, from 2026-12-21, and the `npm run verify` line, from 2026-12-23.
+- Watch the 2 minute 40 second demo video on this page.
+- Run `npm ci && npm run demo`. It needs Node, but no wallet and no key. It replays five recorded testnet jobs and compares each one with the live chain.
+- The five jobs show five different endings: paid, rejected, declined by the seller, expired, and expired after a late delivery. The paid job settled 55 seconds after it opened.
 
-- `cargo test --locked -p arl-evaluator` runs 34 tests. `cargo test --locked -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
-- `npm test` runs 105 Node tests.
-- `npm run check-vectors` prints "15 of 18 upstream vectors pass". The three it skips are the arbiter ruling vectors, which I did not build.
-- Mutation check: I changed the rejection rule to `rejections >= threshold` and 3 evaluator tests failed. I restored it and all 34 passed.
-- Anyone can run `npm ci && npm test` with no key, and `npm run verify` with no key. On 2026-12-23 `npm run verify` exited 0 and printed `RESULT: 5 recorded jobs checked`, then five `live job N ... matches` lines read from the testnet RPC.
-- Testnet evidence: five jobs, outcomes completed, rejected, declined, expired and expired after a late submit. A vote window that times out is covered only by a contract test. Ids, wasm hashes and transaction hashes are in `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. Fees are read from Horizon and listed in the README.
+### How a job runs
 
-### Limits
+1. The buyer signs once. That one signature creates the job, names the reviewers, sets the price and locks the money.
+2. The seller does the work and approves the reviewers. A fingerprint of the answer goes on chain.
+3. My reviewer program reads the request from the chain, does the job itself, and votes yes only if its own fingerprint matches.
+4. Once the vote is decided, anyone can trigger the payout or the refund. A payout has to be triggered before the job's deadline, or a refund can win.
 
-- `docs/jobs.json` lists open and settle transactions only. No vote transaction hash is recorded for any of the five jobs.
-- `npm run serve` ran against the deployed contracts on 2026-12-21 and settled job 8 as Completed. Transcript in the README.
-- Node tests run against `FakeChain`, an in-memory test double. It is not the contracts.
-- `docs/snapshot/fixture.json` is a fixture built by script. It is not a recorded testnet job.
-- No dispute layer, no bond and no member payment. `challengeWindow` and `bond` are "0", so a policy aware ARL client would refuse these terms.
-- A standard x402 client cannot pay this scheme. Only my buyer can.
-- Opening each of the five jobs recorded on 2026-12-15 cost about 13.8 million stroops against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. By my estimate from the deployed code at mainnet prices, a whole job costs about 0.39 XLM plus about 0.31 XLM a day of code upkeep. At one job a day that is 5 percent of a job of about 14 XLM. Rarer jobs need to be larger, and a rise in mainnet's rent price, at its minimum on 2026-12-22, would raise the cost.
-- The `X-ARL-Job` header is not signed, so someone else can send a funded job's header first and the buyer gets a 409.
-- The committee in the five recorded jobs is three keys run by one person. It shows the protocol and is not an independent committee.
-- It is for a buyer and a seller who want named reviewers to decide a job that can be checked by running it again. The x402 proposal thread has no mention of Stellar and I have no customer.
-- Other entries also let a group decide an escrow, such as Pacta (a jury for disputes) and PassGate (k of n attestors). The README compares them. The new part here is a committee evaluator for the ERC-8183 kernel that speaks `arl-escrow`.
-- Testnet only. Nothing is audited. The deployed contracts were built with Rust 1.93.0, and a rebuild with 1.100.1 gave other wasm hashes.
+### What is new
 
-### Future roadmap
+- **Reviewers can repeat the work instead of giving an opinion.** The contract refuses a yes vote for any answer other than the one the seller delivered.
+- **It adds group decisions to a shared design.** ERC-8183 is a draft standard for paid jobs, and stellar-8183 brings it to Stellar. Its authors list group decisions as something they do not cover. My contract plugs in and adds them, with no change to their contract. Other Stellar escrows use juries or signers, but my repository search on 2026-12-23 found no other project adding reviewers to this one.
+- **One signature opens the whole job.** Four contract calls run under a single approval, using Soroban's nested authorization.
+- **The contract does not depend on the kind of work.** It stores the request and compares fingerprints. Today my programs handle one kind of job, a summary of a Stellar transaction. Another repeatable job needs new seller and reviewer programs, not a new contract.
 
-- Record the vote transactions in `docs/jobs.json`.
-- Fold the provider approval into `router.open`.
-- Add a dispute layer with a challenge window and a bond.
+### Why it fits Stellar
+
+Contract fees decide the smallest job worth protecting, so I measured them. By my estimate at mainnet prices on 2026-12-22, a job costs about 0.71 XLM in fees when there is one job a day, and about 0.42 XLM each at ten a day. At one job a day that is 5 percent of a 14 XLM job. For small jobs a direct payment is the better choice.
+
+The seller asks for payment with x402, the web's "payment required" reply, so a program can read the price and the reviewers by asking for the page.
+
+### Built and tested
+
+- Live on Stellar testnet: the stellar-8183 job contract and my two contracts, one for the reviewers and one for the single signature.
+- My 39 contract tests, the job contract's own 27 and 105 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
+- The seller server has completed a job on testnet.
+- MIT licensed, and the README shows how to check the recorded jobs.
+
+### What is not done yet
+
+This is a testnet build with no users yet and no security audit. I ran every side of the recorded jobs myself, with one key each for buyer and seller and three for reviewers. The contract cannot prove a reviewer did the work. A buyer who controls enough reviewers can get it free, and a seller who controls enough can be paid for bad work. The seller also sends the answer before the vote. A standard x402 client cannot pay this yet, so a buyer has to open the job on chain, and I have no ready buyer app for that. Reviewers are not paid, and there is no appeal. The README lists more limits.
+
+### What comes next
+
+Let standard x402 clients pay, pay reviewers for their time, and add an appeal step.
