@@ -228,7 +228,7 @@ Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stell
 
 ## Market fit
 
-**Who it is for.** A buyer and a seller who agree on a job whose result others can check by running it again, and who do not want either side to be the judge. The buyer names 3 to 7 reviewers and how many must agree. The money moves when they do, or goes back. The seller approves that list before work starts. For small jobs a direct payment is the better choice, for the reason below.
+**Who it is for.** A buyer and a seller who agree on a job whose result others can check by running it again, and who do not want either side to be the judge. The buyer names 3 to 7 reviewers and how many must agree. The seller approves that list before work starts. The money moves when they do, or goes back. For small jobs a direct payment is the better choice, for the reason below.
 
 **What a job costs.** Fees set the smallest job this makes sense for, so I measured them. Almost all of the cost is storage rent, not computation.
 
@@ -253,7 +253,7 @@ done
 WASM_DIR=/tmp/wasm cargo test --locked -p arl-router fee_report -- --ignored --nocapture
 ```
 
-**Why not a shared signature account.** If the reviewers can simply co-sign one payment, a Stellar multisig account is cheaper and simpler. Claimable balances and time bounds can add deadlines without a contract. This design ties a refund that anyone can trigger after expiry to recorded votes on the exact work hash, with a committee chosen per job and no new account.
+**Why not a shared signature account.** If the reviewers can simply co-sign one payment, a Stellar multisig account is cheaper and simpler. Claimable balances and time bounds can add deadlines without a contract. This design combines a refund that anyone can trigger after expiry with recorded votes on the exact work hash, a committee chosen per job and no new account.
 
 **Why Stellar, and what is missing.** A service that already speaks `arl-escrow` on Base can offer the same terms on Stellar. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
 

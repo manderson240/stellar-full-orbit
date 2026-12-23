@@ -59,7 +59,7 @@ The diagram is in `docs/architecture_diagram.png`.
 
 ### Verification
 
-Every number below comes from a command I ran on 2026-12-15, except the job costs, which date from 2026-12-21 and 2026-12-22, the `npm run serve` line, which is from 2026-12-21, and the `npm run verify` line, which is from 2026-12-23.
+Every number below comes from a command I ran on 2026-12-15, except the job 7 and 8 costs, which date from 2026-12-21, the cost estimates, from 2026-12-22, the `npm run serve` line, from 2026-12-21, and the `npm run verify` line, from 2026-12-23.
 
 - `cargo test --locked -p arl-evaluator` runs 34 tests. `cargo test --locked -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
 - `npm test` runs 105 Node tests.
