@@ -59,14 +59,17 @@ const KERNEL_STATE = { completed: 'Completed', rejected: 'Rejected', declined: '
 /** Recorded (non fixture) jobs only, as [snapshot, job] pairs. */
 export const recordedJobs = (snaps) => snaps.filter(({ snap }) => !snap.fixture).flatMap(({ snap }) => snap.jobs.map((j) => [snap, j]));
 
-/** Reads each recorded job from the kernel and compares state and work hash with the snapshot. Returns the problem count. */
+const COUNTS = ['threshold', 'approvals', 'rejections'];
+
+/** Compares each recorded job with the kernel (state, work hash) and the evaluator (committee size, vote counts). Returns the problem count. */
 export async function checkLive(snaps, reader, log = console.log) {
   let bad = 0;
   for (const [, j] of recordedJobs(snaps)) {
-    const job = await reader.getJob(j.jobId);
+    const [job, cfg] = await Promise.all([reader.getJob(j.jobId), reader.getConfig(j.jobId)]);
     const want = KERNEL_STATE[j.outcome];
-    const ok = job.state === want && (j.workHash ?? null) === (job.workHash ?? null);
-    log(`  live job ${j.jobId}: kernel ${job.state}, snapshot ${j.outcome} ${ok ? 'matches' : 'MISMATCH'}`);
+    const ok = job.state === want && (j.workHash ?? null) === (job.workHash ?? null)
+      && cfg.committee.length === j.committeeSize && COUNTS.every((k) => cfg[k] === j[k]);
+    log(`  live job ${j.jobId}: kernel ${job.state}, snapshot ${j.outcome}, votes ${cfg.approvals} yes ${cfg.rejections} no, ${ok ? 'matches' : 'MISMATCH'}`);
     if (!ok) bad += 1;
   }
   return bad;

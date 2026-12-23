@@ -63,11 +63,19 @@ test('exit codes: fixture only is 3 unless allowed, live without deployment is 2
   } finally { console.error = e; console.log = l; }
 });
 
-test('checkLive compares kernel state and work hash with each recorded job', async () => {
-  const snap = { jobs: [{ jobId: '4', outcome: 'completed', workHash: '0x' + 'aa'.repeat(32) }, { jobId: '5', outcome: 'expired', workHash: null }] };
-  const reader = (state, workHash) => ({ getJob: async () => ({ state, workHash }) });
+test('checkLive compares kernel state, work hash and vote counts with each recorded job', async () => {
+  const none = { committeeSize: 3, threshold: 2, approvals: 0, rejections: 0 };
+  const snap = { jobs: [{ ...none, jobId: '4', outcome: 'completed', workHash: '0x' + 'aa'.repeat(32), approvals: 2 }, { ...none, jobId: '5', outcome: 'expired', workHash: null }] };
+  const config = { committee: ['a', 'b', 'c'], threshold: 2, approvals: 0, rejections: 0 };
+  const getConfig = async (id) => ({ ...config, approvals: id === '4' ? 2 : 0 });
+  const getJob = async (id) => ({ state: id === '4' ? 'Completed' : 'Expired', workHash: id === '4' ? '0x' + 'aa'.repeat(32) : null });
+  const reader = (state, workHash) => ({ getConfig, getJob: async () => ({ state, workHash }) });
   const snaps = [{ file: 't.json', snap }];
-  assert.equal(await checkLive(snaps, { getJob: async (id) => ({ state: id === '4' ? 'Completed' : 'Expired', workHash: id === '4' ? '0x' + 'aa'.repeat(32) : null }) }, quiet), 0);
+  assert.equal(await checkLive(snaps, { getConfig, getJob }, quiet), 0);
+  for (const change of [{ approvals: 1 }, { rejections: 1 }, { threshold: 3 }, { committee: ['a'] }]) {
+    const changed = async (id) => ({ ...(await getConfig(id)), ...(id === '4' ? change : {}) });
+    assert.equal(await checkLive(snaps, { getConfig: changed, getJob }, quiet), 1, JSON.stringify(change));
+  }
   assert.equal(await checkLive(snaps, reader('Funded', null), quiet), 2);
   assert.equal(await checkLive([{ file: 'f.json', snap: { fixture: true, jobs: snap.jobs } }], reader('Funded', null), quiet), 0, 'a fixture is never read from chain');
 });
