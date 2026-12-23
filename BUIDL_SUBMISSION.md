@@ -59,7 +59,7 @@ The diagram is in `docs/architecture_diagram.png`.
 
 ### Verification
 
-Every number below comes from a command I ran on 2026-12-15, except the `npm run serve` line, which is from 2026-12-21, and the `npm run verify` line, which is from 2026-12-23.
+Every number below comes from a command I ran on 2026-12-15, except the job costs, which date from 2026-12-21 and 2026-12-22, the `npm run serve` line, which is from 2026-12-21, and the `npm run verify` line, which is from 2026-12-23.
 
 - `cargo test --locked -p arl-evaluator` runs 34 tests. `cargo test --locked -p arl-router` runs 5. The vendored kernel's own 27 tests pass unmodified on soroban-sdk 30.0.0.
 - `npm test` runs 105 Node tests.
@@ -76,7 +76,7 @@ Every number below comes from a command I ran on 2026-12-15, except the `npm run
 - `docs/snapshot/fixture.json` is a fixture built by script. It is not a recorded testnet job.
 - No dispute layer, no bond and no member payment. `challengeWindow` and `bond` are "0", so a policy aware ARL client would refuse these terms.
 - A standard x402 client cannot pay this scheme. Only my buyer can.
-- Each recorded testnet job cost more to open, about 13.8 million stroops, than its price of 10 million, and job 7 cost 107776396. By my estimate from the deployed code at mainnet prices, a whole job costs about 0.39 XLM plus about 0.31 XLM a day of code upkeep. It suits jobs of about 10 XLM and up while mainnet's rent price stays at its minimum, where it was on 2026-12-22.
+- Opening each of the five jobs recorded on 2026-12-15 cost about 13.8 million stroops against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. By my estimate from the deployed code at mainnet prices, a whole job costs about 0.39 XLM plus about 0.31 XLM a day of code upkeep. At one job a day that is 5 percent of a job of about 14 XLM. Rarer jobs need to be larger, and a rise in mainnet's rent price, at its minimum on 2026-12-22, would raise the cost.
 - The `X-ARL-Job` header is not signed, so someone else can send a funded job's header first and the buyer gets a 409.
 - The committee in the five recorded jobs is three keys run by one person. It shows the protocol and is not an independent committee.
 - It is for a buyer and a seller who want named reviewers to decide a job that can be checked by running it again. The x402 proposal thread has no mention of Stellar and I have no customer.
