@@ -4,7 +4,7 @@
 **Track**: No theme, any Stellar build
 **Repository**: https://github.com/manderson240/stellar-full-orbit
 
-This is the text I paste into the DoraHacks build form, kept in the repo so it stays in step with the code. Status on 2026-12-15: deployed on Stellar testnet with five recorded jobs. A committee decides on chain whether the money is released, and `npm run verify` checks the jobs against the chain with no key.
+This is the text I paste into the DoraHacks build form, kept in the repo so it stays in step with the code. Status on 2026-12-23: deployed on Stellar testnet with five recorded jobs that still match the chain. A committee decides on chain whether the money is released, and `npm run verify` checks the jobs against the chain with no key.
 
 ## Form fields
 
@@ -78,7 +78,8 @@ Every number below comes from a command I ran on 2026-12-15, except the `npm run
 - A standard x402 client cannot pay this scheme. Only my buyer can.
 - The committee in the five recorded jobs is three keys run by one person. It shows the protocol and is not an independent committee.
 - Market fit is interoperability only. The x402 proposal thread has no mention of Stellar and I have no customer.
-- Testnet only. Nothing is audited.
+- Other entries also let a group decide an escrow, such as Pacta (a jury for disputes) and PassGate (k of n attestors). The README compares them. The new part here is a committee evaluator for the ERC-8183 kernel that speaks `arl-escrow`.
+- Testnet only. Nothing is audited. The deployed contracts were built with Rust 1.93.0, and a rebuild with 1.100.1 gave other wasm hashes.
 
 ### Future roadmap
 

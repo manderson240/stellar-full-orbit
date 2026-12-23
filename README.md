@@ -4,7 +4,7 @@ A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, 
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) on Soroban, using the [Stellar developer docs](https://developers.stellar.org) toolchain (stellar CLI 30.0.1, soroban-sdk 30.0.0).
 
-Status on 2026-12-21: the contracts are deployed on Stellar testnet, five jobs are recorded, and the seller ran against them through `npm run serve`. See Live on testnet.
+Status on 2026-12-23: the contracts are deployed on Stellar testnet, five jobs are recorded and still match the chain, and the seller ran against them through `npm run serve` on 2026-12-21. See Live on testnet.
 
 ![Architecture](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png)
 
@@ -69,7 +69,7 @@ The explorer pages are a JavaScript app, so a plain request cannot confirm their
 | Organizer criterion | Evidence | Where |
 | --- | --- | --- |
 | Working product (30) | Contracts build for wasm32v1-none on soroban-sdk 30.0.0. 34 evaluator tests, 5 router tests and the vendored kernel's own 27 tests pass. 15 of 18 upstream vectors pass offline, 3 out of scope. Five testnet jobs recorded and checked against the chain by `npm run verify` | Tests, Real vs mock |
-| Innovation (25) | A threshold committee evaluator on the stellar-8183 kernel, which lists threshold evaluators as a non-goal. No public Stellar implementation found by repo search on 2026-12-15 | Prior art |
+| Innovation (25) | A threshold committee evaluator on the stellar-8183 kernel, which lists threshold evaluators as a non-goal. No other public Stellar implementation of that found by repo search on 2026-12-23. Other Stellar escrows do use juries or attestors, and they are compared | Prior art |
 | Market fit (25) | Interoperability with an x402 scheme that is live on Base. No customer. Stated plainly | Market fit |
 | Code quality (20) | One pure `tally` function used by `vote` and `finalize`. Mutation check of the rejection rule. Vendored code kept unmodified in `vendor/`. New lines per file listed | Conformance, New lines of code |
 
@@ -82,7 +82,7 @@ npm run verify
 npm run terms
 ```
 
-`npm run verify` and `npm run terms` read `docs/` and the public testnet RPC. Last read of live state: 2026-12-21, `npm run verify` exited 0, and every contract id and transaction hash in this README answered on `https://horizon-testnet.stellar.org` with a time after 2026-12-14 16:00Z.
+`npm run verify` and `npm run terms` read `docs/` and the public testnet RPC. Last read of live state: 2026-12-23, from a fresh clone. `npm run verify` exited 0, and every transaction hash in this README and in `docs/serve-check.json` answered on `https://horizon-testnet.stellar.org` as successful, with a time after 2026-12-14 16:00Z.
 
 ## Quickstart
 
@@ -134,7 +134,13 @@ RESULT: 5 recorded jobs checked
 
 ## How to run
 
-Needs Node 22.13 or newer. Reading the demo needs no key and no Rust.
+Needs Node 22.13 or newer. One command starts the demo, with no key, no environment variables and no Rust:
+
+```
+npm ci && npm run demo
+```
+
+The other checks:
 
 ```
 npm ci
@@ -196,7 +202,9 @@ The spec's own section 7 lists four limits.
 
 ## Prior art
 
-Every row below was read on 2026-12-15 (README through the GitHub API, or the thread comment for AgentKoin). "Not mentioned" means the string `8183` and `arl-escrow` do not appear in that README.
+Group decisions over escrow are not new on Stellar. Pacta, PassGate and Even below are other entries in this hackathon that do it in their own way. What I found nowhere else is a committee that plugs into the ERC-8183 kernel as its evaluator and speaks the `arl-escrow` terms.
+
+The Pacta, PassGate and Even rows were read on 2026-12-23. Every other row was read on 2026-12-15 (README through the GitHub API, or the thread comment for AgentKoin). "Not mentioned" means the string `8183` and `arl-escrow` do not appear in that README.
 
 | Project | What releases the money | Committee or threshold on chain | ERC-8183 or `arl-escrow` |
 | --- | --- | --- | --- |
@@ -204,6 +212,9 @@ Every row below was read on 2026-12-15 (README through the GitHub API, or the th
 | [trionlabs/stellar-8183](https://github.com/trionlabs/stellar-8183) | "a designated trusted address, not an arbitration system" (its README) | No. Its non-goals list "disputes or arbitration, threshold evaluators" | It is the ERC-8183 kernel |
 | [ARL Protocol spec v0.2.0](https://github.com/armanalabsai/arlcoin.io/blob/3ce324e948/spec/x402-arl-escrow/v0.2.0/README.md) | Staked committee evaluator, challenge window, arbiter | Yes, on Base | Defines the scheme |
 | [AgentKoin](https://github.com/x402-foundation/x402/issues/4593#issuecomment-7458757916) (Base, from a thread comment) | One staked evaluator per job | No | ERC-8183 style, per that comment |
+| [ralphcoins/pacta](https://github.com/ralphcoins/pacta) | Client approval or a ledger deadline. A dispute goes to a jury with stakes, by commit and reveal vote | Yes, a jury, for disputes only | Not mentioned |
+| [17291856/passgate](https://github.com/17291856/passgate) | k signatures from up to 10 attestors who ran a hidden testbench, checked by the contract in one claim | Yes, k of n signatures | Not mentioned |
+| [Even](https://github.com/Ckryzx/Even) | An "on-chain arbitration panel for escrow disputes", per its one line entry description | Yes, per that line. The repository answered 404, so I could not read more | Unknown |
 | [Trestly-team/trestly-contract](https://github.com/Trestly-team/trestly-contract) | Dispute window, then one designated arbiter | No | Not mentioned |
 | [dmustapha/verdikt](https://github.com/dmustapha/verdikt) | Automated quality checks, verdicts recorded on chain | No | Not mentioned |
 | [crypto-mma/orbittoll](https://github.com/crypto-mma/orbittoll) | A schema valid HTTP 200 plus a receipt the contract verifies | No | Not mentioned |
@@ -213,7 +224,7 @@ Every row below was read on 2026-12-15 (README through the GitHub API, or the th
 | [accensa/accensa-contracts](https://github.com/accensa/accensa-contracts) | Receipt anchoring and a policy bounded refund vault | No | Not mentioned |
 | [SorobanAgents/agentslash](https://github.com/SorobanAgents/agentslash) | Its diagram shows an m-of-n validator vote, but its contract calls `slash_stake` and `release_bond` take one `auditor` address | Not on chain, per its README | Not mentioned |
 
-Search on 2026-12-15 through the GitHub repository search API: `arl-escrow stellar` gave 0 results and `threshold evaluator soroban` gave 0 results. The control query `stellar escrow` gave 820 results, so the endpoint answers. The wording is "no public Stellar implementation found by repo search on 2026-12-15". It is not a claim to be first. stellar-8183 is credited as the kernel source. I did not read the code of the other projects, only their READMEs.
+Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stellar`, `threshold evaluator soroban`, `8183 soroban` and `x402 committee soroban` gave 0 results each, and `8183 stellar` gave only trionlabs/stellar-8183. The control query `stellar escrow` gave 942 results, so the endpoint answers. I also searched the names and one line descriptions of the 800 entries listed for this hackathon that day, and none names ERC-8183 or `arl-escrow`. The wording is "no other public Stellar implementation found by repo search on 2026-12-23". It is not a claim to be first. stellar-8183 is credited as the kernel source. I did not read the code of the other projects, only their READMEs.
 
 ## Market fit
 
@@ -246,6 +257,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - `npm run check-vectors` does not port the document schema checks.
 - `configure` refuses a vote window above 2592000 seconds (30 days), and the seller refuses a job whose on chain `voteWindow` differs from the terms.
 - Testnet only. Nothing is audited.
+- A rebuild gives other wasm hashes unless the compiler matches. The deployed contracts carry Rust 1.93.0 in their metadata (`stellar contract info meta`). On 2026-12-23 I rebuilt the same source with Rust 1.100.1 and all three hashes differed from `docs/deployments.json`. I have not repeated the build with 1.93.0 from a fresh clone, so I do not claim a reproducible build.
 - `docs/jobs.json` lists open and settle transactions only. `voteTxs` is empty for all five jobs, so no vote transaction is linked here. Approval and rejection counts are read from the evaluator contract.
 - The five jobs start at job id 2. Job 1 on the kernel is not one of them. On 2026-12-15 the kernel showed job 1 as Funded with no work hash and an expiry of 2026-12-16 15:56:28Z. It is not evidence and I make no claim about it.
 - The explorer pages cannot be confirmed by a plain request, see Live on testnet.
