@@ -1,4 +1,24 @@
-# Stellar Full Orbit: a committee evaluator for ERC-8183 jobs on Soroban
+# Stellar Full Orbit
+
+Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money.
+
+## For judges: check it with one command
+
+No wallet and no key. It needs Node 22.13 or newer and a network connection.
+
+```
+npm ci && npm run demo
+```
+
+It replays five recorded testnet jobs, each with a different ending, and compares each one with the live chain. Look for `RESULT: 5 recorded jobs checked` and then five `live job` lines that end in `matches`. If testnet cannot be reached, `npm run demo -- --offline` checks the recorded copy alone.
+
+- **A paid job:** [opened](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
+- **A rejected job:** [refunded to the buyer](https://stellar.expert/explorer/testnet/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) after two reviewers voted no.
+- **What is not done yet:** no users, no audit and testnet only. See Limits.
+
+## In detail
+
+This is a committee evaluator for ERC-8183 jobs on Soroban.
 
 A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, and anyone can check the result with no key. I built the part that stellar-8183 lists as a non-goal: an evaluator contract that pays only after the committee approves and refunds on a rejection, a timed out vote or a seller decline, and a router that opens a funded job in one buyer signature. Five real testnet jobs cover five outcomes, and `npm run verify` checks them against the chain. Around the contracts sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller you can start, the buyer's checks, a committee member function and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that at least two of three members must approve before the seller is paid.
 
@@ -9,6 +29,27 @@ Status on 2026-12-23: the contracts are deployed on Stellar testnet, five jobs a
 ![Architecture](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png)
 
 Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4
+
+## Use it in your own build
+
+Any job on the same stellar-8183 kernel can name this contract as its evaluator, with no change to the kernel. The evaluator serves one kernel, set when it is deployed, so for another kernel you deploy your own copy. A buyer can sign one call to `router.open`, or your contract can make the same calls itself:
+
+```rust
+let id = kernel.create_job(
+    &client,
+    &Some(provider),
+    &eval_addr,
+    &expires_at,
+    &description(&env, &task_hash, &spec_uri),
+    &None,
+);
+evaluator.configure(&id, &spec, &spec_hash, &committee, &threshold, &vote_window);
+let none = Bytes::new(&env);
+kernel.set_budget(&id, &client, &budget, &none);
+kernel.fund(&id, &budget, &none);
+```
+
+These lines are from `contracts/router/src/lib.rs`. The test `a_job_opened_through_the_router_settles_through_the_evaluator` opens a job through them, takes two yes votes and pays the seller.
 
 ## Live on testnet
 

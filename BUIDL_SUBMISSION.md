@@ -44,6 +44,14 @@ Mike Anderson
 
 ## Description
 
+Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money.
+
+### See it work
+
+- Watch the 2 minute 40 second demo video on this page.
+- Run `npm ci && npm run demo`. It needs Node, but no wallet and no key. It replays five recorded testnet jobs and compares each one with the live chain.
+- The five jobs show five different endings: paid, rejected, declined by the seller, expired, and expired after a late delivery. One paid job: [opened](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
+
 ### The problem
 
 Software now buys small jobs from other software: a data lookup, a report, a check on a transaction. The buyer often cannot tell whether the answer is right. If it pays first, a bad seller keeps the money. If it pays later, a bad buyer may never pay. Many escrows hand the decision to one trusted address, so both sides have to trust that one party.
@@ -54,11 +62,7 @@ Stellar Full Orbit lets a small group decide. A job names 3 to 7 reviewers and h
 
 It is for people who trade work that can be checked by doing it again, and who do not want either side to be the judge.
 
-### See it work
-
-- Watch the 2 minute 40 second demo video on this page.
-- Run `npm ci && npm run demo`. It needs Node, but no wallet and no key. It replays five recorded testnet jobs and compares each one with the live chain.
-- The five jobs show five different endings: paid, rejected, declined by the seller, expired, and expired after a late delivery. The paid job settled 55 seconds after it opened.
+Other developers can reuse it. Any job on the same stellar-8183 contract can name mine as its judge, and the README shows the calls.
 
 ### How a job runs
 
