@@ -1,6 +1,6 @@
 # Stellar Full Orbit
 
-Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money.
+Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money. If the deadline passes before the money is released, the buyer can get it back.
 
 ## For judges: check it with one command
 
@@ -10,11 +10,11 @@ No wallet and no key. It needs Node 22.13 or newer and a network connection.
 npm ci && npm run demo
 ```
 
-It replays five recorded testnet jobs, each with a different ending, and compares each one with the live chain. Look for `RESULT: 5 recorded jobs checked` and then five `live job` lines that end in `matches`. If testnet cannot be reached, `npm run demo -- --offline` checks the recorded copy alone.
+It replays five recorded testnet jobs, each with a different ending, and compares each one's state, work hash and vote counts with the live chain. Look for `RESULT: 5 recorded jobs checked` and then five `live job` lines that end in `matches`. If testnet cannot be reached, `npm run demo -- --offline` checks the recorded copy alone.
 
 - **A paid job:** [opened](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
 - **A rejected job:** [refunded to the buyer](https://stellar.expert/explorer/testnet/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) after two reviewers voted no.
-- **What is not done yet:** no users, no audit and testnet only. See Limits.
+- **What is not done yet:** no users, no audit and testnet only. I ran every side of these jobs myself, reviewers included. See Limits.
 
 ## In detail
 
@@ -32,7 +32,7 @@ Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/ma
 
 ## Use it in your own build
 
-Any job on the same stellar-8183 kernel can name this contract as its evaluator, with no change to the kernel. The evaluator serves one kernel, set when it is deployed, so for another kernel you deploy your own copy. A buyer can sign one call to `router.open`, or your contract can make the same calls itself:
+A job on the same stellar-8183 kernel can name this contract as its evaluator, with no change to the kernel. The evaluator serves one kernel, set when it is deployed, so for another kernel you deploy your own copy. A buyer can sign one call to `router.open`, or your contract can make the same calls itself:
 
 ```rust
 let id = kernel.create_job(
