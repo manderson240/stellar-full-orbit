@@ -375,13 +375,13 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/cli.mjs | 79 |
 | src/deliverable.mjs | 9 |
 | src/demo.mjs | 8 |
-| src/deploy.mjs | 94 |
+| src/deploy.mjs | 95 |
 | src/evidence.mjs | 84 |
 | src/horizon.mjs | 10 |
 | src/jcs.mjs | 22 |
 | src/keccak.mjs | 87 |
 | src/loc.mjs | 24 |
-| src/member.mjs | 81 |
+| src/member.mjs | 83 |
 | src/policy.mjs | 54 |
 | src/record-jobs.mjs | 178 |
 | src/rpc-check.mjs | 16 |
@@ -398,13 +398,13 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/hash.test.mjs | 40 |
 | test/helpers.mjs | 99 |
 | test/job-header.test.mjs | 33 |
-| test/keeper.test.mjs | 79 |
+| test/keeper.test.mjs | 86 |
 | test/member.test.mjs | 94 |
 | test/record-jobs.test.mjs | 125 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 146 |
-| total | 4390 |
+| total | 4400 |
 
 ## Future roadmap
 

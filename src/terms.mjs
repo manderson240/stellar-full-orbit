@@ -62,7 +62,7 @@ export function parseTerms(body) {
   return parseEntry(entry);
 }
 
-/** Builds the 402 body. Windows are seconds read from the ledger timestamp. Dispute fields stay "0". */
+/** Builds the 402 body. Windows are seconds read from the ledger timestamp. Dispute fields default to "0". */
 export function buildTerms(o) {
   const str = (v) => String(v);
   const entry = {

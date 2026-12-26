@@ -59,7 +59,7 @@ export class FakeChain {
     else this.cfg.rejections = (this.cfg.rejections ?? 0) + 1;
     if (!this.cfg.voteStart) this.cfg.voteStart = this.t;
   }
-  // Added for the recorder: the open, finalize and refund paths, with the contract rules.
+  // Added for the recorder: the open, finalize and refund paths, a simplified model of the contract rules.
   async sleep(ms) { this.t += Math.ceil(ms / 1000); }
   async open({ budget, expiresAt, specHash, spec, committee, threshold, voteWindow, provider }) {
     this.log.push('open');
@@ -88,10 +88,10 @@ export class FakeChain {
   }
 }
 
-/** The pending deployments file as committed at the start, a fixture so no test reads the live docs/deployments.json. */
+/** The pending deployments file as committed at the start, for tests that need an undeployed state. */
 export const PENDING = new URL('./fixtures/deployments.pending.json', import.meta.url);
 
-/** A temp snapshot dir holding only the shipped fixture, so a recorded testnet snapshot in docs/ never changes a test. */
+/** A temp snapshot dir holding only the shipped fixture, so the tests that use it do not depend on the recorded snapshot in docs/. */
 export function fixtureSnapDir() {
   const dir = mkdtempSync(join(tmpdir(), 'snap-'));
   copyFileSync(new URL('../docs/snapshot/fixture.json', import.meta.url), join(dir, 'fixture.json'));

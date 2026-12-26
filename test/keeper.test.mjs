@@ -24,12 +24,19 @@ test('keeper waits for a decision, then finalizes an approval', async () => {
   assert.equal(chain.log.filter((l) => l === 'finalize').length, 1);
 });
 
-test('keeper finalizes a decided rejection', async () => {
+test('keeper finalizes a decided rejection and keeps the hash when the next read fails once', async () => {
   const chain = new FakeChain({ jobOver: { expiresAt: NOW + 86400 } });
   await submitted(chain, '0x' + '11'.repeat(32));
   await member(chain, 0);
   await member(chain, 1);
-  assert.equal((await runKeeper({ chain, jobId: '1', sleep: async () => {} })).state, 'Rejected');
+  const read = chain.getJob.bind(chain);
+  let failed = false;
+  chain.getJob = async (id) => {
+    if (chain.log.includes('finalize') && !failed) { failed = true; throw new Error('rpc down'); }
+    return read(id);
+  };
+  assert.deepEqual(await runKeeper({ chain, jobId: '1', sleep: async () => {} }), { state: 'Rejected', txHash: 'finalize-tx' });
+  assert.ok(failed, 'the read after finalize failed once');
 });
 
 test('keeper does not finalize an undecided job inside the window', async () => {
