@@ -82,7 +82,9 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
     });
     mkdirSync(dirname(`${root}${SNAPSHOT}`), { recursive: true });
     writeFileSync(`${root}docs/jobs.json`, JSON.stringify({ schema: 1, status: recorded.length === KINDS.length ? 'recorded' : 'partial', network: d.network, kernel: d.jobs, evaluator: d.evaluator, jobs: recorded }, null, 2) + '\n');
-    writeFileSync(`${root}${SNAPSHOT}`, JSON.stringify({ network: d.network, kernel: d.jobs, evaluator: d.evaluator, jobs: snapJobs }, null, 2) + '\n');
+    const snapshot = { network: d.network, kernel: d.jobs, evaluator: d.evaluator, jobs: snapJobs };
+    writeFileSync(`${root}${SNAPSHOT}`, JSON.stringify(snapshot, null, 2) + '\n');
+    writeFileSync(`${root}${SNAPSHOT}.keccak256`, deliverableOf(snapshot) + '\n');
     log(`${o.jobId}: ${outcome}, kernel state ${job.state}`);
   };
 

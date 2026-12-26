@@ -95,7 +95,7 @@ pub enum Tally {
     Pending,
 }
 
-/// The one decision rule. `vote` and `finalize` both go through it.
+/// The one decision rule. `finalize` applies it. `vote` only records a vote.
 /// Rejection waits until the threshold can no longer be reached: `rejections > n - threshold`.
 pub fn tally(n: u32, threshold: u32, approvals: u32, rejections: u32) -> Tally {
     if approvals >= threshold {

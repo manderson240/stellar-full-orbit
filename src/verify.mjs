@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { deliverableOf } from './deliverable.mjs';
@@ -11,6 +11,14 @@ export function tally(n, threshold, approvals, rejections) {
   if (approvals >= threshold) return 'completed';
   if (rejections > n - threshold) return 'rejected';
   return 'pending';
+}
+
+/** A recorded snapshot must equal the hash written next to it, so an edit to any field shows without the network. */
+export function hashProblems(snap, pinned) {
+  if (snap.fixture) return [];
+  if (!pinned) return ['snapshot hash: no .keccak256 file next to this snapshot'];
+  const got = deliverableOf(snap);
+  return got === pinned ? [] : [`snapshot hash: ${got} is not the recorded ${pinned}, so a field was changed`];
 }
 
 /** Checks one snapshot object. Returns one row per job. A mismatch never throws, it is reported. */
@@ -34,13 +42,16 @@ export function verifySnapshot(snap) {
 
 export function loadSnapshots(dir = SNAP) {
   return readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
-    .map((f) => ({ file: f, snap: JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
+    .map((f) => {
+      const pin = join(dir, `${f}.keccak256`);
+      return { file: f, snap: JSON.parse(readFileSync(join(dir, f), 'utf8')), pinned: existsSync(pin) ? readFileSync(pin, 'utf8').trim() : null };
+    });
 }
 
 export function report(snaps, log = console.log) {
   let bad = 0;
   let recorded = 0;
-  for (const { file, snap } of snaps) {
+  for (const { file, snap, pinned } of snaps) {
     const rows = verifySnapshot(snap);
     log(`${file}: ${snap.fixture ? 'FIXTURE, not testnet evidence' : 'recorded'} (${rows.length} jobs)`);
     for (const r of rows) {
@@ -48,6 +59,7 @@ export function report(snaps, log = console.log) {
       for (const p of r.problems) log(`  PROBLEM ${p}`);
       bad += r.problems.length;
     }
+    for (const p of hashProblems(snap, pinned)) { log(`  PROBLEM ${p}`); bad += 1; }
     if (!snap.fixture) recorded += rows.length;
   }
   log(recorded === 0 ? 'RESULT: no recorded testnet job was verified (fixture only)' : `RESULT: ${recorded} recorded jobs checked`);
@@ -78,7 +90,7 @@ export async function checkLive(snaps, reader, log = console.log) {
 const DEPLOYMENTS = join(ROOT, 'docs', 'deployments.json');
 
 /**
- * Exit codes: 0 checked, 1 a problem, 2 not deployed yet, 3 only the fixture was checked.
+ * Exit codes: 0 checked, 1 a problem, 2 not deployed yet, 3 only the fixture was checked, 4 testnet could not be read.
  * `--offline` reads docs/snapshot/ only. Without it the kernel is read from the public RPC as well.
  * `--allow-fixture` (with `--offline`) accepts a run that checked nothing but the fixture.
  */
@@ -96,7 +108,12 @@ export async function main(argv = process.argv.slice(2), { createReader: make, s
     }
     if (recorded === 0) { console.error('docs/snapshot/ holds no recorded job to check against the chain.'); return 3; }
     const reader = (make ?? (await import('./rpc.mjs')).createReader)({ kernel: d.jobs, evaluator: d.evaluator });
-    bad += await checkLive(snaps, reader);
+    try {
+      bad += await checkLive(snaps, reader);
+    } catch (e) {
+      console.error(`Could not read Stellar testnet (${e.code ?? e.message}), so nothing was compared with the chain. Check the network, or add \`-- --offline\` to check the recorded copy only.`);
+      return bad === 0 ? 4 : 1;
+    }
   } else if (recorded === 0 && !argv.includes('--allow-fixture')) {
     console.error('Only the fixture was checked, so nothing here is testnet evidence. Pass --allow-fixture to accept that.');
     return 3;

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { recordJobs } from '../src/record-jobs.mjs';
 import { verifySnapshot } from '../src/verify.mjs';
+import { deliverableOf } from '../src/deliverable.mjs';
 import { keccak256, toHex } from '../src/keccak.mjs';
 import { specBytes } from '../src/policy.mjs';
 import { FakeChain, IDS, fixtureTxs, specFor, acct, ctr, AMOUNT, WINDOW, NOW } from './helpers.mjs';
@@ -36,6 +37,7 @@ test('five jobs are recorded, written to docs, and the snapshot passes verify', 
   assert.equal(jobs.jobs.length, 5);
   const snap = JSON.parse(readFileSync(`${root}docs/snapshot/testnet.json`, 'utf8'));
   assert.equal(snap.fixture, undefined);
+  assert.equal(readFileSync(`${root}docs/snapshot/testnet.json.keccak256`, 'utf8').trim(), deliverableOf(snap));
   const rows = verifySnapshot(snap);
   assert.equal(rows.flatMap((r) => r.problems).length, 0);
   assert.equal(rows[0].tally, 'matches');
