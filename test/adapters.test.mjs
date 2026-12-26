@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, copyFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, copyFileSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,8 @@ import { createReader, mapJob, mapConfig } from '../src/rpc.mjs';
 import { createChain } from '../src/chain.mjs';
 import { deploy, DeployError, NATIVE_XLM_SAC } from '../src/deploy.mjs';
 import { buildTerms } from '../src/terms.mjs';
-import { IDS, acct, ctr, PENDING } from './helpers.mjs';
+import { recordJobs } from '../src/record-jobs.mjs';
+import { FakeChain, fixtureTxs, IDS, acct, ctr, PENDING } from './helpers.mjs';
 
 const HASH = 'ab'.repeat(32);
 
@@ -183,6 +185,20 @@ test('deploy refuses to run over a filled deployments.json', async () => {
   const before = env.calls.length;
   await assert.rejects(deploy(env), /already filled/);
   assert.equal(env.calls.length, before, 'no command ran');
+});
+
+test('the RUNBOOK commands turn a clone into one that deploys and records again', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'clone-')) + '/';
+  const repo = fileURLToPath(new URL('..', import.meta.url));
+  for (const p of ['docs/deployments.json', 'docs/jobs.json', 'docs/spec.json', 'docs/snapshot', 'test/fixtures']) cpSync(repo + p, root + p, { recursive: true });
+  const env = { ...deployEnv(), deploymentsPath: `${root}docs/deployments.json`, specPath: `${root}docs/spec.json` };
+  await assert.rejects(deploy(env), /already filled/, 'a plain clone refuses');
+  const steps = readFileSync(`${repo}RUNBOOK.md`, 'utf8').match(/```\n(cp test\/fixtures[\s\S]*?)```/)[1];
+  execFileSync('sh', ['-ec', steps], { cwd: root });
+  const d = await deploy(env);
+  const tx = fixtureTxs.find((t) => t.hash === JSON.parse(readFileSync(env.specPath, 'utf8')).tx_hash);
+  const { recorded } = await recordJobs({ chain: Object.assign(new FakeChain({ evaluator: d.evaluator }), { token: d.asset }), d, fetchTx: async () => tx, log: () => {}, root });
+  assert.equal(recorded.length, 5);
 });
 
 test('deploy stops before building anything when an alias is missing, and names it', async () => {

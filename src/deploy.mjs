@@ -25,7 +25,7 @@ export class DeployError extends Error {
 export async function deploy({ run = runStellar, reader, log = console.log, deploymentsPath = `${ROOT}docs/deployments.json`, specPath = `${ROOT}docs/spec.json`, partialPath = `${ROOT}docs/deploy.partial.json`, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), fingerprint = () => createHash('sha256').update(readFileSync(wasm(PACKAGES.kernel))).digest('hex') } = {}) {
   const d = JSON.parse(readFileSync(deploymentsPath, 'utf8'));
   if (d.jobs !== null || d.evaluator !== null || d.router !== null) {
-    throw new DeployError('docs/deployments.json is already filled. Refusing to deploy over it. Restore the pending file with git checkout if you mean to start again.');
+    throw new DeployError('docs/deployments.json is already filled. Refusing to deploy over it. To start again with your own keys, follow "Start from empty files" in RUNBOOK.md step 3.');
   }
   const addr = {};
   for (const a of ALIASES) {

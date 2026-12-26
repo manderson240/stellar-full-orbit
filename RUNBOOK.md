@@ -1,6 +1,6 @@
 # Runbook: from keys to recorded testnet jobs
 
-Run these in a terminal in this folder. This is how the deployment on 2026-12-15 was made, and how to repeat it with your own keys. The deployed ids and the five recorded jobs are in `docs/`. To only check them, run `npm run verify`, which needs no key. The "expected" lines for steps 3 and 4 describe what the code prints. Only step 5 was re-run and captured on 2026-12-15.
+Run these in a terminal in this folder. These are the steps behind the deployment on 2026-12-15. To repeat them with your own keys, start from empty files as step 3 says, because this repository already holds my ids and jobs. The deployed ids and the five recorded jobs are in `docs/`. To only check them, run `npm run verify`, which needs no key. The "expected" lines for steps 3 and 4 describe what the code prints. Only step 5 was re-run and captured on 2026-12-15.
 
 ## 0. What you need
 
@@ -26,6 +26,16 @@ Expected: a ledger close time, `native SAC symbol native`, a `0x` plus 64 hex wa
 
 ## 3. Deploy
 
+Start from empty files. The committed ones hold my deployment and my five jobs, and both `deploy` and `record-jobs` refuse to write over them. This copies the empty deployment file in and moves the recorded jobs aside:
+
+```
+cp test/fixtures/deployments.pending.json docs/deployments.json
+mkdir -p target/old-run
+mv docs/jobs.json docs/snapshot/testnet.json docs/snapshot/testnet.json.keccak256 target/old-run/
+```
+
+Then deploy:
+
 ```
 npm run deploy
 ```
@@ -34,7 +44,7 @@ Expected lines, in order: `aliases found: sfo-admin, sfo-seller, sfo-buyer, sfo-
 
 - A missing alias stops it first, naming the alias and the command to create it.
 - Each contract id is written to `docs/deploy.partial.json` the moment it deploys. If the run dies, run `npm run deploy` again and it resumes from that file without redeploying. The file also records the network and the sha256 of the built kernel wasm. If either differs on a rerun it refuses and tells you to delete the file. The file is removed when everything is written.
-- A filled `docs/deployments.json` stops it with "already filled". To start over, `git checkout docs/deployments.json` and deploy again.
+- A filled `docs/deployments.json` stops it with "already filled". Start from empty files as above. `git checkout docs/` brings my recorded files back.
 - The kernel token is the native XLM contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`.
 
 Then check the terms and the contracts:
@@ -64,7 +74,7 @@ npm run demo
 
 Expected: the fixture block, then a `testnet.json: recorded (5 jobs)` block with `deliverable matches` and `tally matches` where they apply, five `live job N: kernel ... matches` lines read from the RPC, and `RESULT: 5 recorded jobs checked`. Exit code 0.
 
-Exit codes: 0 checked, 1 a mismatch, 2 not deployed, 3 only the fixture was checked (pass `--offline --allow-fixture` to accept that).
+Exit codes: 0 checked, 1 a mismatch, 2 not deployed, 3 only the fixture was checked (pass `--offline --allow-fixture` to accept that), 4 testnet could not be read.
 
 ## 6. Serve the seller (optional)
 
@@ -76,7 +86,7 @@ Expected: `seller listening on http://127.0.0.1:8402/explain`. A request with no
 
 ## 7. Then
 
-Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files.
+Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files or in `docs/serve-check.json`. After your own deployment those three documents still name my ids, so that test fails until you replace them.
 
 ## If a CLI call fails
 

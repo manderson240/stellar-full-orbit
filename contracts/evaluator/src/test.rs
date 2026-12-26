@@ -476,6 +476,26 @@ fn accept_needs_provider_approval_and_a_member() {
 }
 
 #[test]
+fn accept_needs_the_members_own_signature() {
+    let f = F::new(3);
+    let id = f.create();
+    f.configure(id, 2);
+    f.e().approve_committee(&id);
+    let member = f.members[0].clone();
+    f.env.mock_auths(&[MockAuth {
+        address: &f.client,
+        invoke: &MockAuthInvoke {
+            contract: &f.eval,
+            fn_name: "accept",
+            args: (id, member.clone()).into_val(&f.env),
+            sub_invokes: &[],
+        },
+    }]);
+    assert!(f.e().try_accept(&id, &member).is_err());
+    assert_eq!(f.e().get(&id).accepted_mask, 0);
+}
+
+#[test]
 fn only_the_provider_can_approve_the_committee() {
     let f = F::new(3);
     let id = f.create();

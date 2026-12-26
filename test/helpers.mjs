@@ -29,8 +29,9 @@ export const specFor = (tx, over = {}) =>
 
 /** An in-memory stand in for the kernel and evaluator reads and writes. It is a test double, not the contracts. */
 export class FakeChain {
-  constructor({ tx = fixtureTxs[0], jobOver = {}, cfgOver = {}, now = NOW } = {}) {
+  constructor({ tx = fixtureTxs[0], jobOver = {}, cfgOver = {}, now = NOW, evaluator = IDS.evaluator } = {}) {
     this.t = now;
+    this.evaluator = evaluator;
     this.log = [];
     this.token = IDS.asset;
     this.wasm = { [IDS.kernel]: 'k'.repeat(64), [IDS.evaluator]: 'e'.repeat(64) };
@@ -60,9 +61,9 @@ export class FakeChain {
   }
   // Added for the recorder: the open, finalize and refund paths, with the contract rules.
   async sleep(ms) { this.t += Math.ceil(ms / 1000); }
-  async open({ expiresAt, specHash, spec, committee, threshold, voteWindow, provider }) {
+  async open({ budget, expiresAt, specHash, spec, committee, threshold, voteWindow, provider }) {
     this.log.push('open');
-    this.job = { id: '1', state: 'Funded', provider, evaluator: IDS.evaluator, budget: AMOUNT, expiresAt, workHash: null };
+    this.job = { id: '1', state: 'Funded', provider, evaluator: this.evaluator, budget, expiresAt, workHash: null };
     this.cfg = { specHash, threshold, committee, voteWindow, voteStart: 0, spec, accepted: [], approvals: 0, rejections: 0, settled: false };
     this.votes = [];
     return { jobId: '1', txHash: 'open-tx' };
