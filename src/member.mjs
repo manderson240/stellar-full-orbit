@@ -7,7 +7,7 @@ const ZERO = '0x' + '00'.repeat(32);
 /**
  * One committee member for one job. Reads the request from chain, accepts, waits for the submit,
  * re-runs the policy, then votes. A transaction that cannot be read is retried until the window
- * or the job ends, and only then does the member abstain. It never sees the seller's bytes.
+ * or the job expires, and only then does the member abstain. It never sees the seller's bytes.
  * @returns {Promise<'approved'|'rejected'|'abstained'|'refused'>}
  */
 export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs = 2000 }) {
@@ -56,7 +56,7 @@ export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs =
 /**
  * The permissionless finalize keeper. A decided approval that nobody finalizes before expires_at
  * can lose to claim_refund, so run it soon after the votes. Anyone may. In this repository `record-jobs` runs it. It returns the
- * last kernel state it read, or 'Expired' past expires_at even if nobody refunded yet, and the finalize tx hash if it sent one.
+ * last kernel state it read, or 'Expired' past expires_at even if nobody refunded yet, and the tx hash if its own finalize call returned one.
  * @returns {Promise<{state:string, txHash:string|null}>}
  */
 export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms), pollMs = 3000, maxPolls = 5000 }) {
@@ -74,7 +74,7 @@ export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms),
         txHash = (await chain.finalize(jobId))?.txHash ?? null;
         return { state: (await chain.getJob(jobId)).state, txHash };
       } catch {
-        // another keeper may have finalized first, or the read failed. The next read tells
+        // another keeper may have finalized first, or the read failed. The next poll reads again
       }
     }
     await sleep(pollMs);
