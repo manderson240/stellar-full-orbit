@@ -53,7 +53,7 @@ npm run record-jobs
 
 It runs about 8 minutes, because two jobs must pass their 150 second expiry. Expected log: `approved: opened job N`, `N: completed, kernel state Completed`, then `rejected` (kernel state Rejected), `declined` (Rejected), `expired` (Expired) and `late-submit` (Expired), and the closing line `five jobs recorded.`
 
-It writes `docs/jobs.json` (ids, outcomes, open and settle tx hashes) and `docs/snapshot/testnet.json`. Each job is written as soon as it ends, and `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the missing kinds. Without `--resume` it refuses to run over a jobs.json that already holds jobs. With `--resume` it refuses unless the jobs file and the snapshot name the same network, kernel and evaluator as `docs/deployments.json`.
+It writes `docs/jobs.json` (ids, outcomes, open and settle tx hashes), `docs/snapshot/testnet.json` and its hash in `docs/snapshot/testnet.json.keccak256`. Each job is written as soon as it ends, and `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the missing kinds. Without `--resume` it refuses to run over a jobs.json that already holds jobs. With `--resume` it refuses unless the jobs file and the snapshot name the same network, kernel and evaluator as `docs/deployments.json`.
 
 ## 5. Verify and replay
 
@@ -76,8 +76,8 @@ Expected: `seller listening on http://127.0.0.1:8402/explain`. A request with no
 
 ## 7. Then
 
-Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json` and `docs/snapshot/testnet.json` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files.
+Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files.
 
 ## If a CLI call fails
 
-The deploy and the five jobs on 2026-12-15 went through this adapter, so the flag names, the empty `--opt ''` and the transaction hash line worked with stellar CLI 30.0.1. If a call fails on your run, the failure message includes the CLI's own error text. Check it against `src/cli.mjs`.
+The deploy and the five jobs on 2026-12-15 went through this adapter, so the flag names, the empty `--opt '""'` and the transaction hash line worked with stellar CLI 30.0.1. A plain empty string was replaced by `'""'` in commit `a5b5af2`. If a call fails on your run, the failure message includes the CLI's own error text. Check it against `src/cli.mjs`.

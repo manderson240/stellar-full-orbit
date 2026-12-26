@@ -32,7 +32,12 @@ export function main(path = DEPLOYMENTS, log = console.log, err = console.error)
     return 1;
   }
   const port = Number(process.env.PORT ?? 8402);
-  serve(d, { port });
+  try {
+    serve(d, { port });
+  } catch (e) {
+    err(`The seller needs its keys to start: ${e.message.split('\n')[0]}. See RUNBOOK.md for the key aliases. \`npm run demo\` needs no keys.`);
+    return 1;
+  }
   log(`seller listening on http://127.0.0.1:${port}/explain (no X-ARL-Job header answers 402 with the terms)`);
   return 0;
 }

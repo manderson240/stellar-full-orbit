@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { deliverableOf } from '../src/deliverable.mjs';
 import { verifySnapshot, loadSnapshots, report, tally, checkLive, main as verifyMain } from '../src/verify.mjs';
 import { main as demoMain } from '../src/demo.mjs';
 import { main as termsMain } from '../src/terms-cli.mjs';
@@ -78,6 +79,46 @@ test('checkLive compares kernel state, work hash and vote counts with each recor
   }
   assert.equal(await checkLive(snaps, reader('Funded', null), quiet), 2);
   assert.equal(await checkLive([{ file: 'f.json', snap: { fixture: true, jobs: snap.jobs } }], reader('Funded', null), quiet), 0, 'a fixture is never read from chain');
+});
+
+/** A temp snapshot dir with one recorded job, its hash file, and filled deployment ids. */
+function recordedDir(edit = (s) => s) {
+  const dir = mkdtempSync(join(tmpdir(), 'rec-'));
+  const { fixture: _, ...snap } = fixture();
+  writeFileSync(join(dir, 'testnet.json.keccak256'), deliverableOf(snap) + '\n');
+  writeFileSync(join(dir, 'testnet.json'), JSON.stringify(edit(snap)));
+  const deploymentsPath = join(mkdtempSync(join(tmpdir(), 'dep-')), 'd.json');
+  writeFileSync(deploymentsPath, JSON.stringify({ jobs: IDS.kernel, evaluator: IDS.evaluator }));
+  return { snapDir: dir, deploymentsPath };
+}
+
+test('verify --offline reports any changed field of a recorded snapshot, and a missing hash file', async () => {
+  const l = console.log;
+  console.log = quiet;
+  try {
+    assert.equal(await verifyMain(['--offline'], recordedDir()), 0);
+    // One more yes vote still gives the same outcome, and a settle hash is never recomputed. Only the file hash shows either.
+    assert.equal(await verifyMain(['--offline'], recordedDir((s) => { s.jobs[0].approvals = 3; return s; })), 1);
+    assert.equal(await verifyMain(['--offline'], recordedDir((s) => { s.jobs[0].settleTx = 'ab'.repeat(32); return s; })), 1);
+    const gone = recordedDir();
+    rmSync(join(gone.snapDir, 'testnet.json.keccak256'));
+    assert.equal(await verifyMain(['--offline'], gone), 1);
+  } finally { console.log = l; }
+});
+
+test('with no network verify exits 4 and names --offline in one line', async () => {
+  const e = console.error; const l = console.log;
+  const lines = [];
+  console.error = (x) => lines.push(x); console.log = quiet;
+  const down = () => { throw Object.assign(new Error('getaddrinfo EAI_AGAIN'), { code: 'EAI_AGAIN' }); };
+  const createReader = () => ({ getJob: async () => down(), getConfig: async () => down() });
+  try {
+    assert.equal(await verifyMain([], { ...recordedDir(), createReader }), 4);
+    assert.equal(await verifyMain([], { ...recordedDir((s) => { s.jobs[0].approvals = 3; return s; }), createReader }), 1);
+  } finally { console.error = e; console.log = l; }
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /EAI_AGAIN.*--offline/);
+  assert.ok(!lines[0].includes('\n'));
 });
 
 test('npm run terms refuses while deployments are pending and invents nothing', () => {

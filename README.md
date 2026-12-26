@@ -80,7 +80,7 @@ npm ci
 npm run verify
 ```
 
-It exits 0 when all five match the chain. The live check compares the kernel state, the work hash, the committee size, the threshold and the vote counts. Settle transaction hashes come from the snapshot. On 2026-12-23 it printed `RESULT: 5 recorded jobs checked` and five `live job N ... matches` lines.
+It exits 0 when all five match the chain. The live check compares the kernel state, the work hash, the committee size, the threshold and the vote counts. Settle transaction hashes come from the snapshot and are not looked up on chain. The snapshot's own keccak256 is kept in `docs/snapshot/testnet.json.keccak256`, so a changed field is reported with `--offline` too. Someone who edits both files is caught only by the live check, and only for the fields it compares. On 2026-12-23 it printed `RESULT: 5 recorded jobs checked` and five `live job N ... matches` lines.
 
 ### The seller on testnet
 
@@ -112,7 +112,7 @@ The explorer pages are a JavaScript app, so a plain request cannot confirm their
 | Working product (30) | Contracts build for wasm32v1-none on soroban-sdk 30.0.0. 34 evaluator tests, 5 router tests and the vendored kernel's own 27 tests pass. 15 of 18 upstream vectors pass offline, 3 out of scope. Five testnet jobs recorded and checked against the chain by `npm run verify` | Tests, Real vs mock |
 | Innovation (25) | A threshold committee evaluator on the stellar-8183 kernel, which lists threshold evaluators as a non-goal. No other public Stellar implementation of that found by repo search on 2026-12-23. Other Stellar escrows do use juries or attestors, and they are compared | Prior art |
 | Market fit (25) | Interoperability with an x402 scheme that is live on Base. No customer. Stated plainly | Market fit |
-| Code quality (20) | One pure `tally` function used by `vote` and `finalize`. Mutation check of the rejection rule. Vendored code kept unmodified in `vendor/`. New lines per file listed | Conformance, New lines of code |
+| Code quality (20) | One pure `tally` function makes the decision, called by `finalize`. `vote` only records a vote. Mutation check of the rejection rule. Vendored code kept unmodified in `vendor/`. New lines per file listed | Conformance, New lines of code |
 
 Read-only commands, none needs a key:
 
@@ -123,7 +123,7 @@ npm run verify
 npm run terms
 ```
 
-`npm run verify` and `npm run terms` read `docs/` and the public testnet RPC. Last read of live state: 2026-12-23, from a fresh clone. `npm run verify` exited 0, and every transaction hash in this README and in `docs/serve-check.json` answered on `https://horizon-testnet.stellar.org` as successful, with a time after 2026-12-14 16:00Z.
+`npm run verify` reads `docs/` and the public testnet RPC. `npm run terms` reads only `docs/deployments.json`. Last read of live state: 2026-12-23, from a fresh clone. `npm run verify` exited 0, and every transaction hash in this README and in `docs/serve-check.json` answered on `https://horizon-testnet.stellar.org` as successful, with a time after 2026-12-14 16:00Z.
 
 ## Quickstart
 
@@ -192,7 +192,7 @@ npm run demo
 npm run terms
 ```
 
-`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. `npm run serve` needs the six key aliases in RUNBOOK.md and your own deployment in `docs/deployments.json`. It listens on port 8402 unless `PORT` is set. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --locked --workspace`, and `stellar contract build` to build the wasm.
+`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. If testnet cannot be read they say so in one line and exit 4. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. `npm run serve` needs the six key aliases in RUNBOOK.md and your own deployment in `docs/deployments.json`. It listens on port 8402 unless `PORT` is set. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --locked --workspace`, and `stellar contract build` to build the wasm.
 
 ## How it works
 
@@ -238,7 +238,7 @@ The spec's own section 7 lists four limits.
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
-| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran once against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
+| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
 ## Prior art
@@ -278,7 +278,7 @@ Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stell
 | mainnet settings | 2678324 | 172041 | 1057633 | 3907998 | 3144329 |
 | testnet settings | 3623900 | 183741 | 229079 | 4036720 | 3513373 |
 
-Values are stroops, for an approved job with 3 members and 2 votes. These are estimates from the deployed contract code run in the SDK's test host, with rent settings read from each network on 2026-12-22. Nothing here ran on mainnet. The code upkeep is paid by the next job after a quiet spell, so jobs on the same day share it. Job 7 opened 94784 ledgers after the job before it and cost 107776396. Job 8 opened 13 ledgers later and cost 30388300. Scaled to the rent job 8 paid, my estimate of the open call's upkeep for that gap is about 18 percent above the difference between the two. Other fees use the SDK's mainnet snapshot of 2026-07-10. Left out are transaction size and history fees, the small fee for writing lifetime extensions, and the one time cost of deploying and first extending the code.
+Values are stroops, for an approved job with 3 members and 2 votes. These are estimates from the deployed contract code run in the SDK's test host, with rent settings read from each network on 2026-12-22. Nothing here ran on mainnet. The code upkeep is paid by the next job after a quiet spell, so jobs on the same day share it. Job 7 opened 94784 ledgers after the job before it and cost 107776396 to open. Settling it cost another 61970753, about 6.2 XLM, against 748375 for job 8. Job 8 opened 13 ledgers later and cost 30388300. Scaled to the rent job 8 paid, my estimate of the open call's upkeep for that gap is about 18 percent above the difference between the two. Other fees use the SDK's mainnet snapshot of 2026-07-10. Left out are transaction size and history fees, the small fee for writing lifetime extensions, and the one time cost of deploying and first extending the code.
 
 At those mainnet prices a day with one job costs 0.39 XLM for the job plus 0.31 XLM of upkeep, about 0.71 XLM. That is 5 percent of a 14 XLM job, and rarer jobs need to be larger. With ten jobs in a day the upkeep is split ten ways and each costs about 0.42 XLM, or 5 percent of an 8.4 XLM job. The 1 XLM jobs recorded on testnet are far below that and only show the protocol.
 
@@ -307,7 +307,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 34 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 105 |
+| Node | `npm test` | 107 |
 
 The Node suite includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -318,7 +318,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - A seller who controls `threshold` members can be paid for wrong work. The contract cannot prove that a member did the work, because the work hash is public and can be copied into a yes vote.
 - The seller sends the full answer before any vote. A buyer keeps it even if the job ends in a refund.
 - An approved job that nobody finalizes before `expires_at` can still be refunded.
-- Opening each recorded testnet job cost more than the work it paid for. The five jobs of 2026-12-15 cost about 13.8 million stroops each against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. Market fit gives the job size where the cost makes sense.
+- Opening each recorded testnet job cost more than the work it paid for. The five jobs of 2026-12-15 cost about 13.8 million stroops each against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. Settling job 7 cost 61970753 more, so that 1 XLM job cost about 17 XLM in those two transactions. Market fit gives the job size where the cost makes sense.
 - The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer and the buyer gets a 409.
 - A standard x402 client cannot pay this scheme. A buyer has to open the job on chain with `router.open` or the four separate calls. In this repository only `npm run record-jobs` does that. `src/buyer.mjs` checks terms and answers and never opens or funds a job.
 - Only the seller has a start command. I ship no command that starts a buyer or a member on its own, and the served seller sells one fixed request with one fixed member list.
@@ -333,7 +333,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - Testnet only. Nothing is audited.
 - A rebuild gives other wasm hashes unless the compiler matches. The deployed contracts carry Rust 1.93.0 in their metadata (`stellar contract info meta`). On 2026-12-23 I rebuilt the same source with Rust 1.100.1 and all three hashes differed from `docs/deployments.json`. I have not repeated the build with 1.93.0 from a fresh clone, so I do not claim a reproducible build.
 - `docs/jobs.json` lists open and settle transactions only. `voteTxs` is empty for all five jobs, so no vote transaction is linked here. Approval and rejection counts are read from the evaluator contract.
-- The five jobs start at job id 2. Job 1 on the kernel is not one of them. On 2026-12-15 the kernel showed job 1 as Funded with no work hash and an expiry of 2026-12-16 15:56:28Z. It is not evidence and I make no claim about it.
+- The five jobs start at job id 2. Job 1 on the kernel is not one of them. It is an unfinished job of mine. On 2026-12-15 my buyer key opened it at 15:56:33Z, my seller key approved the committee and two of my member keys accepted by 15:56:48Z. Nothing was submitted, and the kernel showed it as Funded with no work hash and an expiry of 2026-12-16 15:56:28Z. Job 2 opened at 16:10:33Z. Commit `a5b5af2`, dated 16:10:44Z, changed how an empty `--opt` is passed to `submit`, the next step job 1 never reached. I kept no log of that attempt, so I do not state its cause.
 - The explorer pages cannot be confirmed by a plain request, see Live on testnet.
 - Replay protection lives in memory only. The seller keeps the job ids it already answered in a `Set` (`src/seller.mjs`), so a restart forgets them and a job still open on chain could be answered again.
 - 3 of the 18 upstream vectors do not pass: `reexec-overturned`, `overturned-without-ruling` and `ruling-flag-mismatch`. All three need the arbiter ruling, which is not built.
@@ -383,14 +383,14 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/loc.mjs | 24 |
 | src/member.mjs | 81 |
 | src/policy.mjs | 54 |
-| src/record-jobs.mjs | 176 |
+| src/record-jobs.mjs | 178 |
 | src/rpc-check.mjs | 16 |
 | src/rpc.mjs | 79 |
 | src/seller.mjs | 128 |
-| src/serve.mjs | 40 |
+| src/serve.mjs | 45 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
-| src/verify.mjs | 107 |
+| src/verify.mjs | 124 |
 | test/adapters.test.mjs | 236 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
@@ -400,11 +400,11 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 79 |
 | test/member.test.mjs | 94 |
-| test/record-jobs.test.mjs | 123 |
+| test/record-jobs.test.mjs | 125 |
 | test/seller.test.mjs | 143 |
 | test/terms.test.mjs | 77 |
-| test/verify.test.mjs | 105 |
-| total | 4274 |
+| test/verify.test.mjs | 146 |
+| total | 4341 |
 
 ## Future roadmap
 
@@ -417,7 +417,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
 - Public repo with this README, How to run and the honesty sections above.
 - Contract ids and transaction hashes: Live on testnet above.
-- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 160 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
+- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 165 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
 
 ## License
 
