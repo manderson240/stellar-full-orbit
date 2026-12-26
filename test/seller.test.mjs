@@ -115,6 +115,13 @@ test('8c: the seller does not submit after the clock passed the safe point while
 test('check: on chain voteWindow differs from the terms', () =>
   refused({ chain: new FakeChain({ cfgOver: { voteWindow: WINDOW * 2 } }) }, /voteWindow/));
 
+test('check: a job that does not exist or was never configured is refused, any other read failure is a 500', async () => {
+  const failing = (method, message) => Object.assign(new FakeChain(), { [method]: async () => { throw new Error(message); } });
+  await refused({ chain: failing('getJob', 'get_job failed: HostError: Error(Contract, #1)') }, /no such job/);
+  await refused({ chain: failing('getConfig', 'get failed: HostError: Error(Contract, #4)') }, /not configured/);
+  assert.equal((await call({ chain: failing('getJob', 'fetch failed') })).res.status, 500);
+});
+
 test('explainTx throwing leaves the job free and the committee unapproved', async () => {
   const used = new Set();
   const chain = new FakeChain();

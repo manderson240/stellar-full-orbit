@@ -109,7 +109,7 @@ The explorer pages are a JavaScript app, so a plain request cannot confirm their
 
 | Organizer criterion | Evidence | Where |
 | --- | --- | --- |
-| Working product (30) | Contracts build for wasm32v1-none on soroban-sdk 30.0.0. 34 evaluator tests, 5 router tests and the vendored kernel's own 27 tests pass. 15 of 18 upstream vectors pass offline, 3 out of scope. Five testnet jobs recorded and checked against the chain by `npm run verify` | Tests, Real vs mock |
+| Working product (30) | Contracts build for wasm32v1-none on soroban-sdk 30.0.0. 35 evaluator tests, 5 router tests and the vendored kernel's own 27 tests pass. 15 of 18 upstream vectors pass offline, 3 out of scope. Five testnet jobs recorded and checked against the chain by `npm run verify` | Tests, Real vs mock |
 | Innovation (25) | A threshold committee evaluator on the stellar-8183 kernel, which lists threshold evaluators as a non-goal. No other public Stellar implementation of that found by repo search on 2026-12-23. Other Stellar escrows do use juries or attestors, and they are compared | Prior art |
 | Market fit (25) | Interoperability with an x402 scheme that is live on Base. No customer. Stated plainly | Market fit |
 | Code quality (20) | One pure `tally` function makes the decision, called by `finalize`. `vote` only records a vote. Mutation check of the rejection rule. Vendored code kept unmodified in `vendor/`. New lines per file listed | Conformance, New lines of code |
@@ -192,7 +192,7 @@ npm run demo
 npm run terms
 ```
 
-`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. If testnet cannot be read they say so in one line and exit 4. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. `npm run serve` needs the six key aliases in RUNBOOK.md and your own deployment in `docs/deployments.json`. It listens on port 8402 unless `PORT` is set. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need Rust, the wasm32v1-none target and stellar CLI 30.0.1: `cargo test --locked --workspace`, and `stellar contract build` to build the wasm.
+`npm run verify` and `npm run demo` replay `docs/snapshot/` and read each recorded job from the testnet RPC, so they need the network. Add `--offline` to skip the RPC. If testnet cannot be read they say so in one line and exit 4. With `--offline` and only the fixture present they exit 3 unless `--allow-fixture` is passed. `npm run terms` prints the 402 body from `docs/deployments.json`. `npm run serve` needs the six key aliases in RUNBOOK.md and your own deployment in `docs/deployments.json`. It listens on port 8402 unless `PORT` is set. Deploying and recording again is in RUNBOOK.md and needs your own keys. The contract tests need only Rust: `cargo test --locked --workspace`. Building the wasm needs the wasm32v1-none target and stellar CLI 30.0.1: `stellar contract build`.
 
 ## How it works
 
@@ -296,7 +296,7 @@ WASM_DIR=/tmp/wasm cargo test --locked -p arl-router fee_report -- --ignored --n
 
 **Why not a shared signature account.** If the reviewers can simply co-sign one payment, a Stellar multisig account is cheaper and simpler. Claimable balances and time bounds can add deadlines without a contract. This design combines a refund that anyone can trigger after expiry with recorded votes on the exact work hash, a committee chosen per job and no new account.
 
-**Why Stellar, and what is missing.** A service that already speaks `arl-escrow` on Base can offer the same terms on Stellar. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
+**Why Stellar, and what is missing.** A service that already speaks `arl-escrow` on Base can reuse the same fields and flow on Stellar. Its policy aware clients would still refuse the zero bond and challenge window, see Conformance. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
 
 The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15, read through the GitHub API. Its five distinct commenters are the author (armanalabsai), a second implementer on Base (kemppelinvestments-del for AgentKoin), two independent checkers (TheAliphant replayed an AgentKoin job, babyblueviper1 recomputed the arl-evidence vectors) and zambodotdev, who reviewed the spec. It has 0 mentions of Stellar or Soroban. There is no paying customer and no stated Stellar demand.
 
@@ -304,10 +304,10 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 
 | Suite | Command | Count |
 | --- | --- | --- |
-| Evaluator | `cargo test --locked -p arl-evaluator` | 34 |
+| Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 107 |
+| Node | `npm test` | 109 |
 
 The Node suite includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -365,7 +365,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | File | Lines |
 | --- | --- |
 | contracts/evaluator/src/lib.rs | 476 |
-| contracts/evaluator/src/test.rs | 745 |
+| contracts/evaluator/src/test.rs | 765 |
 | contracts/router/src/lib.rs | 156 |
 | contracts/router/src/test.rs | 331 |
 | src/arl-job.mjs | 33 |
@@ -386,25 +386,25 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/record-jobs.mjs | 178 |
 | src/rpc-check.mjs | 16 |
 | src/rpc.mjs | 79 |
-| src/seller.mjs | 128 |
+| src/seller.mjs | 133 |
 | src/serve.mjs | 45 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
 | src/verify.mjs | 124 |
-| test/adapters.test.mjs | 236 |
+| test/adapters.test.mjs | 252 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
 | test/docs.test.mjs | 44 |
 | test/hash.test.mjs | 40 |
-| test/helpers.mjs | 98 |
+| test/helpers.mjs | 99 |
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 79 |
 | test/member.test.mjs | 94 |
 | test/record-jobs.test.mjs | 125 |
-| test/seller.test.mjs | 143 |
+| test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 146 |
-| total | 4341 |
+| total | 4390 |
 
 ## Future roadmap
 
@@ -417,7 +417,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
 - Public repo with this README, How to run and the honesty sections above.
 - Contract ids and transaction hashes: Live on testnet above.
-- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 165 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
+- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 166 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
 
 ## License
 

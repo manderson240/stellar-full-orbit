@@ -13,6 +13,11 @@ export const MARGIN_SECONDS = 600;
 export const safeToSubmit = (now, voteWindow, expiresAt, margin = MARGIN_SECONDS) =>
   now + voteWindow + margin < expiresAt;
 
+/** A failed contract read with this error number is the buyer's mistake, so it is a refusal. Anything else stays a 500. */
+const refuseOn = (code, error) => (e) => {
+  throw String(e.message).includes(`Error(Contract, #${code})`) ? new Refusal(error) : e;
+};
+
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 class Refusal extends Error {
@@ -44,12 +49,12 @@ export function createSeller({ terms, chain, fetchTx, used = new Set(), margin =
       throw e;
     }
     if (h.network !== t.network || h.contract !== x.jobs) throw new Refusal('job is not on the chain and escrow in the terms');
-    const job = await chain.getJob(h.jobId);
+    const job = await chain.getJob(h.jobId).catch(refuseOn(1, 'no such job on the kernel'));
     if (job.state !== 'Funded') throw new Refusal(`job status is ${job.state}, not Funded`);
     if (job.provider !== t.payTo) throw new Refusal('job provider is not payTo');
     if (job.evaluator !== x.evaluator) throw new Refusal('job evaluator is not extra.evaluator');
     if (job.budget !== t.amount) throw new Refusal('job budget is not the amount');
-    const cfg = await chain.getConfig(h.jobId);
+    const cfg = await chain.getConfig(h.jobId).catch(refuseOn(4, 'job is not configured on the evaluator'));
     if (cfg.specHash !== x.specHash) throw new Refusal('configured specHash differs from the terms');
     if (cfg.threshold !== x.threshold) throw new Refusal('configured threshold differs from the terms');
     if (!same(cfg.committee, x.committee)) throw new Refusal('configured committee differs from the terms');

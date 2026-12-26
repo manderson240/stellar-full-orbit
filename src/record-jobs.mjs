@@ -164,8 +164,8 @@ export async function main(argv = process.argv.slice(2)) {
   const d = JSON.parse(readFileSync(`${ROOT}docs/deployments.json`, 'utf8'));
   if (d.jobs === null) { console.error('pending deploy: run npm run deploy first.'); return 1; }
   const { liveChain } = await import('./serve.mjs');
-  const { chain } = liveChain(d);
   try {
+    const { chain } = liveChain(d);
     await recordJobs({ chain, d, resume: argv.includes('--resume') });
   } catch (e) {
     console.error(`record-jobs stopped: ${e.message}`);
