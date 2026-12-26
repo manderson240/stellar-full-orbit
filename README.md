@@ -243,7 +243,7 @@ The spec's own section 7 lists four limits.
 
 ## Prior art
 
-Group decisions over escrow are not new on Stellar. Pacta, PassGate and Even below are other entries in this hackathon that do it in their own way. What I found nowhere else is a committee that plugs into the ERC-8183 kernel as its evaluator and speaks the `arl-escrow` terms.
+Group decisions over escrow are not new on Stellar. Pacta, PassGate and Even below are other entries in this hackathon that do it in their own way. What I found nowhere else on Stellar is a committee that plugs into the ERC-8183 kernel as its evaluator and speaks the `arl-escrow` terms.
 
 The Pacta, PassGate and Even rows were read on 2026-12-23. Every other row was read on 2026-12-15 (README through the GitHub API, or the thread comment for AgentKoin). "Not mentioned" means the string `8183` and `arl-escrow` do not appear in that README.
 
@@ -321,10 +321,10 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - Opening each recorded testnet job cost more than the work it paid for. The five jobs of 2026-12-15 cost about 13.8 million stroops each against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. Settling job 7 cost 61970753 more, so that 1 XLM job cost about 17 XLM in those two transactions. Market fit gives the job size where the cost makes sense.
 - The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer. The buyer then gets a 409 while the job is still Funded, and a 402 once the work is submitted.
 - A standard x402 client cannot pay this scheme. A buyer has to open the job on chain with `router.open` or the four separate calls. In this repository only `npm run record-jobs` does that. `src/buyer.mjs` checks terms and answers and never opens or funds a job.
-- Only the seller has a start command. I ship no command that starts a buyer or a member on its own, and the served seller sells one fixed request with one fixed member list.
+- Only the seller has a start command. I ship no command that starts a buyer or a member on its own, and the served seller is set up for one request with one fixed member list.
 - After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.
 - My design choice: the vote window starts at the first `vote`, because the kernel stores no submit time. A submitted job that nobody votes on can only be refunded by the kernel's `claim_refund` after expiry.
-- My design choice: `spec_hash` is stored as given and the contract does not check it against the spec bytes. The hash function is not pinned, and I would rather state no check than an unproven one. The seller compares it with the hash in its terms. Neither the seller nor my member code checks it against the spec bytes.
+- My design choice: `spec_hash` is stored as given and the contract does not check it against the spec bytes. The hash function is not pinned, and I would rather state no check than an unproven one. The seller compares it with the hash in its terms. Neither the seller nor my member code checks it against the spec bytes, so a buyer can put a different transaction in the bytes under the same hash, and the seller explains that one for the same price.
 - My design choice: a member must `accept` before it can `vote`.
 - The manifest stays off chain. `verify` can show that recorded manifests match the chain, not that the buyer received them.
 - Only small deterministic results. The policy is `explain_tx/1`, one transaction summary.
