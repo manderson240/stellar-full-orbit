@@ -7,7 +7,7 @@ const ZERO = '0x' + '00'.repeat(32);
 /**
  * One committee member for one job. Reads the request from chain, accepts, waits for the submit,
  * re-runs the policy, then votes. A transaction that cannot be read is retried until the window
- * ends, and only then does the member abstain. It never sees the seller's bytes.
+ * or the job ends, and only then does the member abstain. It never sees the seller's bytes.
  * @returns {Promise<'approved'|'rejected'|'abstained'|'refused'>}
  */
 export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs = 2000 }) {
@@ -60,22 +60,24 @@ export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs =
  * @returns {Promise<{state:string, txHash:string|null}>}
  */
 export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms), pollMs = 3000, maxPolls = 5000 }) {
+  let txHash = null; // kept across polls, so a failed read right after finalize does not lose it
   for (let polls = 0; polls < maxPolls; polls++) {
     const job = await chain.getJob(jobId);
-    if (job.state !== 'Submitted') return { state: job.state, txHash: null };
+    if (job.state !== 'Submitted') return { state: job.state, txHash };
     const now = await chain.now();
-    if (now >= job.expiresAt) return { state: 'Expired', txHash: null };
+    if (now >= job.expiresAt) return { state: 'Expired', txHash };
     const cfg = await chain.getConfig(jobId);
     const decided = tally(cfg.committee.length, cfg.threshold, cfg.approvals, cfg.rejections) !== 'pending';
     const windowOver = cfg.voteStart !== 0 && now > cfg.voteStart + cfg.voteWindow;
     if (decided || windowOver) {
       try {
-        const r = await chain.finalize(jobId);
-        return { state: (await chain.getJob(jobId)).state, txHash: r?.txHash ?? null };
+        txHash = (await chain.finalize(jobId))?.txHash ?? null;
+        return { state: (await chain.getJob(jobId)).state, txHash };
       } catch {
-        // another keeper may have finalized first, the next read tells
+        // another keeper may have finalized first, or the read failed. The next read tells
       }
     }
     await sleep(pollMs);
-  }  throw new Error(`keeper gave up on job ${jobId} after ${maxPolls} polls`);
+  }
+  throw new Error(`keeper gave up on job ${jobId} after ${maxPolls} polls`);
 }

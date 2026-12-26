@@ -41,7 +41,8 @@ export async function deploy({ run = runStellar, reader, log = console.log, depl
     run(['contract', 'build', '--package', pkg]);
   }
   // Each id is written the moment it exists, so a run that dies midway leaves nothing unaccounted for.
-  // The file names the network and the sha256 of the built kernel wasm, so ids from another build are never reused.
+  // The file names the network and the sha256 of the built kernel wasm, so ids from another kernel build are never
+  // reused. A changed evaluator or router is not noticed: delete the file to deploy those again.
   const here = { network: d.network, kernelWasmSha256: fingerprint() };
   let partial = { ...here, ids: {} };
   if (existsSync(partialPath)) {
