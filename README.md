@@ -53,7 +53,7 @@ These lines are from `contracts/router/src/lib.rs`. The test `a_job_opened_throu
 
 ## Live on testnet
 
-Deployed on Stellar testnet on 2026-12-15. A k-of-n committee decides on chain whether the money is released. Five real testnet jobs cover five outcomes: completed, rejected, declined, expired, and expired after a late submit. A vote window that times out is covered only by a contract test. Anyone can check them against the chain with no key.
+Deployed on Stellar testnet on 2026-12-15. A k-of-n committee decides on chain whether the money is released. Five real testnet jobs cover five outcomes: completed, rejected, declined, expired, and expired after a late submit. A vote window that times out is covered only by tests, not by a testnet job. Anyone can check them against the chain with no key.
 
 | Contract | Id |
 | --- | --- |
@@ -417,7 +417,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
 - Public repo with this README, How to run and the honesty sections above.
 - Contract ids and transaction hashes: Live on testnet above.
-- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 166 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
+- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 168 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.
 
 ## License
 
