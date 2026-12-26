@@ -111,7 +111,10 @@ export function createSeller({ terms, chain, fetchTx, used = new Set(), margin =
       }));
       res.set('X-ARL-Job', header).set('X-ARL-Deliverable', deliverable).status(200).json(manifest);
     } catch (e) {
-      if (!(e instanceof Refusal)) return res.status(500).json({ error: 'seller failure' });
+      if (!(e instanceof Refusal)) {
+        console.error(`seller: request failed: ${e.message}`); // the buyer gets no detail
+        return res.status(500).json({ error: 'seller failure' });
+      }
       const body = e.status === 402 ? { ...terms, error: e.message } : { error: e.message };
       res.status(e.status).json(body);
     }

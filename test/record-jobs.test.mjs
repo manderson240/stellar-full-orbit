@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { recordJobs } from '../src/record-jobs.mjs';
@@ -62,7 +62,7 @@ test('a spec.json that does not hash to specHash stops the recorder before any c
 const quiet = { log: () => {} };
 const jobsFile = (root) => JSON.parse(readFileSync(`${root}docs/jobs.json`, 'utf8'));
 
-test('jobs.json says partial until all five exist, and a rerun refuses to overwrite it', async () => {
+test('jobs.json says partial until all five exist, a rerun refuses to overwrite it, and a job that never ended is not written', async () => {
   const { root, d } = setup();
   const chain = new FakeChain();
   chain.decline = async () => { throw new Error('rpc down'); };
@@ -72,6 +72,11 @@ test('jobs.json says partial until all five exist, and a rerun refuses to overwr
   assert.deepEqual(partial.jobs.map((j) => j.kind), ['approved', 'rejected']);
   await assert.rejects(recordJobs({ chain: new FakeChain(), d, fetchTx: async () => tx, root, ...quiet }), /already holds 2 jobs.*--resume/);
   assert.equal(jobsFile(root).jobs.length, 2, 'nothing was overwritten');
+  const other = setup();
+  const stuck = new FakeChain();
+  stuck.submit = async () => { throw new Error('submit timed out'); };
+  await assert.rejects(recordJobs({ chain: stuck, d: other.d, fetchTx: async () => tx, root: other.root, ...quiet }), /job 1 \(approved\) is Funded, expected Completed/);
+  assert.ok(!existsSync(`${other.root}docs/jobs.json`), 'the stuck job was not recorded');
 });
 
 test('--resume appends the missing kinds, keeps the earlier ids, and ends recorded', async () => {
