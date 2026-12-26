@@ -15,12 +15,6 @@ const SNAPSHOT = 'docs/snapshot/testnet.json';
 const KINDS = ['approved', 'rejected', 'declined', 'expired', 'late-submit'];
 const SHORT_EXPIRY = 150; // seconds, for the two jobs that must pass their expiry
 
-/**
- * Runs five jobs on the deployed contracts and writes docs/jobs.json and docs/snapshot/testnet.json.
- *   approved, rejected (provider submits a wrong result), declined, expired, and the late submit
- *   refund race (submit near expiry, claim_refund wins, a late vote and a late finalize both fail).
- * `chain` is the object from chain.mjs. Each job is written to disk as soon as it ends.
- */
 /** True only when `f` throws and the error text names the expected contract error. Else false with the raw text. */
 async function refusedWith(f, expected) {
   try {
@@ -32,6 +26,12 @@ async function refusedWith(f, expected) {
   }
 }
 
+/**
+ * Runs five jobs on the deployed contracts and writes docs/jobs.json and docs/snapshot/testnet.json.
+ *   approved, rejected (provider submits a wrong result), declined, expired, and the late submit
+ *   refund race (submit near expiry, claim_refund wins, a late vote and a late finalize both fail).
+ * `chain` is the object from chain.mjs. Each job is written to disk as soon as it ends.
+ */
 export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.log, root = ROOT, listen = (app) => app.listen(0), resume = false }) {
   const spec = specBytes(JSON.parse(readFileSync(`${root}docs/spec.json`, 'utf8')));
   if (toHex(keccak256(spec)) !== d.specHash) throw new Error('docs/spec.json does not hash to specHash in docs/deployments.json');

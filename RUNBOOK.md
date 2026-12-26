@@ -61,7 +61,7 @@ Expected: a JSON 402 body with `scheme` `arl-escrow` and the three contract ids 
 npm run record-jobs
 ```
 
-It runs about 8 minutes, because two jobs must pass their 150 second expiry. Expected log: `approved: opened job N`, `N: completed, kernel state Completed`, then `rejected` (kernel state Rejected), `declined` (Rejected), `expired` (Expired) and `late-submit` (Expired), and the closing line `five jobs recorded.`
+It took about 7 minutes on 2026-12-15, because two jobs must pass their 150 second expiry. Expected log: `approved: opened job N`, `N: completed, kernel state Completed`, then `rejected` (kernel state Rejected), `declined` (Rejected), `expired` (Expired) and `late-submit` (Expired), and the closing line `five jobs recorded.`
 
 It writes `docs/jobs.json` (ids, outcomes, open and settle tx hashes), `docs/snapshot/testnet.json` and its hash in `docs/snapshot/testnet.json.keccak256`. Each job is written as soon as it ends, and `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the missing kinds. Without `--resume` it refuses to run over a jobs.json that already holds jobs. With `--resume` it refuses unless the jobs file and the snapshot name the same network, kernel and evaluator as `docs/deployments.json`.
 
@@ -86,7 +86,7 @@ Expected: `seller listening on http://127.0.0.1:8402/explain`. A request with no
 
 ## 7. Then
 
-Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files or in `docs/serve-check.json`. After your own deployment those three documents still name my ids, so that test fails until you replace them.
+Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files or in `docs/serve-check.json`. The one exception is the sha256 of the upstream vectors file, which is pinned in `src/check-vectors.mjs`. After your own deployment the README and the BUIDL file still name my ids, so that test fails until you replace them.
 
 ## If a CLI call fails
 
