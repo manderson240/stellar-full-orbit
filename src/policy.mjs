@@ -33,7 +33,7 @@ export function parseSpec(bytes, { sources = SOURCE_ALLOWLIST } = {}) {
 
 export const specBytes = (doc) => new TextEncoder().encode(canonicalize(doc));
 
-/** The result manifest. specHash is the on-chain value, echoed so the members bind to this job. */
+/** The result manifest. specHash is the on-chain value, echoed so the manifest names the request it answers. */
 export function explainTx(spec, specHash, tx) {
   if (!tx || tx.hash !== spec.tx_hash) throw new SpecError('source returned another transaction');
   return {

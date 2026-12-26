@@ -55,8 +55,8 @@ export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs =
 
 /**
  * The permissionless finalize keeper. A decided approval that nobody finalizes before expires_at
- * loses to claim_refund, so somebody should run this soon after the votes. Anyone may. In this repository `record-jobs` runs it.
- * It returns the job state it left behind and the finalize tx hash if this keeper sent it.
+ * can lose to claim_refund, so run it soon after the votes. Anyone may. In this repository `record-jobs` runs it. It returns the
+ * last kernel state it read, or 'Expired' past expires_at even if nobody refunded yet, and the finalize tx hash if it sent one.
  * @returns {Promise<{state:string, txHash:string|null}>}
  */
 export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms), pollMs = 3000, maxPolls = 5000 }) {
