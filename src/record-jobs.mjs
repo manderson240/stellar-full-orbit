@@ -30,7 +30,7 @@ async function refusedWith(f, expected) {
  * Runs five jobs on the deployed contracts and writes docs/jobs.json and docs/snapshot/testnet.json.
  *   approved, rejected (provider submits a wrong result), declined, expired, and the late submit
  *   refund race (submit near expiry, claim_refund wins, a late vote and a late finalize both fail).
- * `chain` is the object from chain.mjs. Each job is written to disk as soon as it ends.
+ * `chain` is the object from chain.mjs. Each job is written to disk once its end state has been read back.
  */
 export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.log, root = ROOT, listen = (app) => app.listen(0), resume = false }) {
   const spec = specBytes(JSON.parse(readFileSync(`${root}docs/spec.json`, 'utf8')));
