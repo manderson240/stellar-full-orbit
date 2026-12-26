@@ -238,7 +238,7 @@ The spec's own section 7 lists four limits.
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
-| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to `stellar contract invoke --source-account <alias>` and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
+| Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
 ## Prior art
@@ -381,12 +381,12 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/jcs.mjs | 22 |
 | src/keccak.mjs | 87 |
 | src/loc.mjs | 24 |
-| src/member.mjs | 83 |
+| src/member.mjs | 85 |
 | src/policy.mjs | 54 |
-| src/record-jobs.mjs | 178 |
+| src/record-jobs.mjs | 180 |
 | src/rpc-check.mjs | 16 |
 | src/rpc.mjs | 79 |
-| src/seller.mjs | 133 |
+| src/seller.mjs | 136 |
 | src/serve.mjs | 45 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
@@ -400,11 +400,11 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/member.test.mjs | 94 |
-| test/record-jobs.test.mjs | 125 |
+| test/record-jobs.test.mjs | 130 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 146 |
-| total | 4400 |
+| total | 4412 |
 
 ## Future roadmap
 

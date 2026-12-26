@@ -60,6 +60,7 @@ export async function runMember({ chain, jobId, member, fetchTx, sleep, pollMs =
  * @returns {Promise<{state:string, txHash:string|null}>}
  */
 export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms), pollMs = 3000, maxPolls = 5000 }) {
+  let lastError = null;
   let txHash = null; // kept across polls, so a failed read right after finalize does not lose it
   for (let polls = 0; polls < maxPolls; polls++) {
     const job = await chain.getJob(jobId);
@@ -73,11 +74,12 @@ export async function runKeeper({ chain, jobId, sleep = (ms) => chain.sleep(ms),
       try {
         txHash = (await chain.finalize(jobId))?.txHash ?? null;
         return { state: (await chain.getJob(jobId)).state, txHash };
-      } catch {
+      } catch (e) {
+        lastError = e;
         // another keeper may have finalized first, or the read failed. The next poll reads again
       }
     }
     await sleep(pollMs);
   }
-  throw new Error(`keeper gave up on job ${jobId} after ${maxPolls} polls`);
+  throw new Error(`keeper gave up on job ${jobId} after ${maxPolls} polls${lastError ? `, last error: ${lastError.message}` : ''}`);
 }

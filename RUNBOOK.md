@@ -43,7 +43,7 @@ npm run deploy
 Expected lines, in order: `aliases found: sfo-admin, sfo-seller, sfo-buyer, sfo-m1, sfo-m2, sfo-m3`, three `building ...` lines, then `kernel: C...`, `evaluator: C...`, `router: C...`, and `wrote docs/deployments.json and docs/spec.json`.
 
 - A missing alias stops it first, naming the alias and the command to create it.
-- Each contract id is written to `docs/deploy.partial.json` once the CLI returns it. If the run dies, run `npm run deploy` again and it resumes from that file without redeploying the contracts named there. If the CLI sent a deploy and then failed, for example on a timeout, that contract exists on testnet but is not in the file, and the rerun deploys another one. The file also records the network and the sha256 of the built kernel wasm. If either differs on a rerun it refuses and tells you to delete the file. The file is removed when everything is written.
+- Each contract id is written to `docs/deploy.partial.json` once the CLI returns it. If the run dies, run `npm run deploy` again and it resumes from that file without redeploying the contracts named there. If the CLI sent a deploy and then failed, for example on a timeout, that contract may exist on testnet but is not in the file, and the rerun deploys another one. The file also records the network and the sha256 of the built kernel wasm. If either differs on a rerun it refuses and tells you to delete the file. The file is removed when everything is written.
 - A filled `docs/deployments.json` stops it with "already filled". Start from empty files as above. `git checkout docs/` brings my recorded files back.
 - The kernel token is the native XLM contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`.
 
@@ -63,7 +63,7 @@ npm run record-jobs
 
 It took about 7 minutes on 2026-12-15, because two jobs must pass their 150 second expiry. Expected log: `approved: opened job N`, `N: completed, kernel state Completed`, then `rejected` (kernel state Rejected), `declined` (Rejected), `expired` (Expired) and `late-submit` (Expired), and the closing line `five jobs recorded.`
 
-It writes `docs/jobs.json` (ids, outcomes, open and settle tx hashes), `docs/snapshot/testnet.json` and its hash in `docs/snapshot/testnet.json.keccak256`. Each job is written after it has ended and its state has been read back, and `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the kinds missing from the file. A job that had started but was not written yet is opened again as a new job. If the CLI sent the closing transaction and then failed, the settle hash can be `null`. Without `--resume` it refuses to run over a jobs.json that already holds jobs. With `--resume` it refuses unless the jobs file and the snapshot name the same network, kernel and evaluator as `docs/deployments.json`.
+It writes `docs/jobs.json` (ids, outcomes, open and settle tx hashes), `docs/snapshot/testnet.json` and its hash in `docs/snapshot/testnet.json.keccak256`. Each job is written once the kernel shows its expected end state. If a job ends any other way, the run stops with an error and does not write it. `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the kinds missing from the file. A job that had started but was not written yet is opened again as a new job. If the CLI sent the closing transaction and then failed, the settle hash can be `null`. Without `--resume` it refuses to run over a jobs.json that already holds jobs. With `--resume` it refuses unless the jobs file and the snapshot name the same network, kernel and evaluator as `docs/deployments.json`.
 
 ## 5. Verify and replay
 
@@ -90,4 +90,4 @@ Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapsh
 
 ## If a CLI call fails
 
-The deploy and the five jobs on 2026-12-15 went through this adapter, so the flag names, the empty `--opt '""'` and the transaction hash line worked with stellar CLI 30.0.1. A plain empty string was replaced by `'""'` in commit `a5b5af2`. If a call fails on your run, the failure message includes the CLI's own error text. Check it against `src/cli.mjs`.
+The deploy and the five jobs on 2026-12-15 went through this adapter, so the flag names, the empty `--opt '""'` and the transaction hash line worked with stellar CLI 30.0.1. A plain empty string was replaced by `'""'` in commit `a5b5af2`. If a call fails on your run, the CLI's own error text is normally in the failure message or in a `seller:` line above it. Check it against `src/cli.mjs`.

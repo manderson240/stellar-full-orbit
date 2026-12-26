@@ -40,7 +40,7 @@ export async function deploy({ run = runStellar, reader, log = console.log, depl
     log(`building ${pkg}`);
     run(['contract', 'build', '--package', pkg]);
   }
-  // Each id is written once the CLI returns it. If the CLI fails after it sent, that contract is on chain but not in this file.
+  // Each id is written once the CLI returns it. If the CLI fails after it sent, that contract may be on chain but is not in this file.
   // The file names the network and the sha256 of the built kernel wasm, so ids from another kernel build are never
   // reused. A changed evaluator or router is not noticed: delete the file to deploy those again.
   const here = { network: d.network, kernelWasmSha256: fingerprint() };

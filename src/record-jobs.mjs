@@ -13,6 +13,7 @@ import { specBytes, parseSpec, explainTx } from './policy.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SNAPSHOT = 'docs/snapshot/testnet.json';
 const KINDS = ['approved', 'rejected', 'declined', 'expired', 'late-submit'];
+const END_STATE = { approved: 'Completed', rejected: 'Rejected', declined: 'Rejected', expired: 'Expired', 'late-submit': 'Expired' };
 const SHORT_EXPIRY = 150; // seconds, for the two jobs that must pass their expiry
 
 /** True only when `f` throws and the error text names the expected contract error. Else false with the raw text. */
@@ -30,7 +31,7 @@ async function refusedWith(f, expected) {
  * Runs five jobs on the deployed contracts and writes docs/jobs.json and docs/snapshot/testnet.json.
  *   approved, rejected (provider submits a wrong result), declined, expired, and the late submit
  *   refund race (submit near expiry, claim_refund wins, a late vote and a late finalize both fail).
- * `chain` is the object from chain.mjs. Each job is written to disk once its end state has been read back.
+ * `chain` is the object from chain.mjs. Each job is written to disk once the kernel shows its expected end state.
  */
 export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.log, root = ROOT, listen = (app) => app.listen(0), resume = false }) {
   const spec = specBytes(JSON.parse(readFileSync(`${root}docs/spec.json`, 'utf8')));
@@ -66,7 +67,7 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
     log(`${label}: opened job ${r.jobId}`);
     return { jobId: r.jobId, openTx: r.txHash, expiresAt };
   };
-  const members = (jobId) => [m1, m2].map((member) => runMember({ chain, jobId, member, fetchTx, sleep: chain.sleep }));
+  const members = (jobId) => [m1, m2].map((member) => runMember({ chain, jobId, member, fetchTx, sleep: (ms) => chain.sleep(ms) }));
   const sleepUntil = async (t) => { while ((await chain.now()) < t) await chain.sleep(4000); };
   const specDoc = parseSpec(spec);
   const honest = async () => {
@@ -75,6 +76,7 @@ export async function recordJobs({ chain, d, fetchTx = horizonTx, log = console.
   };
   const finish = async (o, { kind, outcome, manifest = null, voteTxs = [], settleTx, notes }) => {
     const [job, cfg] = [await chain.getJob(o.jobId), await chain.getConfig(o.jobId)];
+    if (job.state !== END_STATE[kind]) throw new Error(`job ${o.jobId} (${kind}) is ${job.state}, expected ${END_STATE[kind]}. It was not recorded.`);
     recorded.push({ kind, jobId: o.jobId, outcome, kernelState: job.state, openTx: o.openTx, voteTxs, settleTx, snapshot: SNAPSHOT, ...(notes ? { notes } : {}) });
     snapJobs.push({
       jobId: o.jobId, outcome, workHash: job.workHash, manifest, committeeSize: cfg.committee.length, threshold: cfg.threshold,

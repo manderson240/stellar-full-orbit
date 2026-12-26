@@ -82,5 +82,5 @@ test('a keeper that can never finalize fails after maxPolls instead of hanging',
   await member(chain, 0);
   await member(chain, 1);
   chain.finalize = async () => { throw new Error('rpc down'); };
-  await assert.rejects(runKeeper({ chain, jobId: '1', sleep: async () => {}, maxPolls: 50 }), /gave up on job 1 after 50 polls/);
+  await assert.rejects(runKeeper({ chain, jobId: '1', sleep: async () => {}, maxPolls: 50 }), /gave up on job 1 after 50 polls, last error: rpc down/);
 });
