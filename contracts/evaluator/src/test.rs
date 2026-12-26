@@ -753,7 +753,7 @@ fn archived_entries_restore_and_the_job_still_settles() {
 
 #[test]
 fn flat_cost_state_touched_is_fixed_per_job() {
-    // One persistent Cfg and one Spec entry per job. A hundred other jobs add no keys to this one.
+    // One persistent Cfg and one Spec entry per job. Twenty other jobs add no keys to this one.
     let f = F::new(3);
     let first = f.submitted(2);
     for _ in 0..20 {

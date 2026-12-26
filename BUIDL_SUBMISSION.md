@@ -68,7 +68,7 @@ Other developers can reuse it. A job on the same stellar-8183 contract can name 
 
 1. The buyer signs once. That one signature creates the job, names the reviewers, sets the price and locks the money.
 2. The seller does the work and approves the reviewers. A fingerprint of the answer goes on chain.
-3. My reviewer program reads the request from the chain, does the job itself, and votes yes only if its own fingerprint matches.
+3. My reviewer code reads the request from the chain, does the job itself, and votes yes only if its own fingerprint matches.
 4. Once the vote is decided, anyone can trigger the payout or the refund. A payout has to be triggered before the job's deadline, or a refund can win.
 
 ### What is new
@@ -93,7 +93,7 @@ The seller asks for payment with x402, the web's "payment required" reply, so a 
 
 ### What is not done yet
 
-This is a testnet build with no users yet and no security audit. I ran every side of the recorded jobs myself, with one key each for buyer and seller and three for reviewers. The contract cannot prove a reviewer did the work. A buyer who controls enough reviewers can get it free, and a seller who controls enough can be paid for bad work. The seller also sends the answer before the vote. A standard x402 client cannot pay this yet, so a buyer has to open the job on chain, and I have no ready buyer app for that. Reviewers are not paid, and there is no appeal. The README lists more limits.
+This is a testnet build with no users yet and no security audit. I ran every side of the recorded jobs myself, with one key each for buyer and seller, three for reviewers and one that deployed the contracts. The contract cannot prove a reviewer did the work. A buyer who controls enough reviewers can get it free, and a seller who controls enough can be paid for bad work. The seller also sends the answer before the vote. A standard x402 client cannot pay this yet, so a buyer has to open the job on chain, and I have no ready buyer app for that. Reviewers are not paid, and there is no appeal. The README lists more limits.
 
 ### What comes next
 

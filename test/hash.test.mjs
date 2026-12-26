@@ -11,8 +11,8 @@ test('keccak256 of the empty string and of abc (original padding, not SHA3)', ()
 });
 
 test('keccak256 crosses the 136 byte block boundary', () => {
-  // 135 bytes pads to one block with 0x81, 136 bytes needs a second block. Values from the reference
-  // implementation in ethereum-cryptography are not in the install list, so check the structure instead:
+  // 135 bytes pads to one block with 0x81, 136 bytes needs a second block. This checks the structure
+  // only: three different digests of the right length, not reference values.
   const a = keccak256(new Uint8Array(135).fill(97));
   const b = keccak256(new Uint8Array(136).fill(97));
   const c = keccak256(new Uint8Array(137).fill(97));

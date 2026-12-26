@@ -80,7 +80,7 @@ npm ci
 npm run verify
 ```
 
-It exits 0 when all five match the chain. The live check compares the kernel state, the work hash, the committee size, the threshold and the vote counts. Settle transaction hashes come from the snapshot and are not looked up on chain. The snapshot's own keccak256 is kept in `docs/snapshot/testnet.json.keccak256`, so a changed field is reported with `--offline` too. Someone who edits both files is caught only by the live check, and only for the fields it compares. On 2026-12-23 it printed `RESULT: 5 recorded jobs checked` and five `live job N ... matches` lines.
+It exits 0 when all five match the chain. The live check compares the kernel state, the work hash, the committee size, the threshold and the vote counts. Settle transaction hashes come from the snapshot and are not looked up on chain. The snapshot's own keccak256 is kept in `docs/snapshot/testnet.json.keccak256`, so a changed field is reported with `--offline` too. That hash is not a signature. Someone who rewrites the snapshot so that it still agrees with itself, and its hash file too, gets past the offline check. Then only the live check can tell, and only for the fields it compares. On 2026-12-23 it printed `RESULT: 5 recorded jobs checked` and five `live job N ... matches` lines.
 
 ### The seller on testnet
 
@@ -215,7 +215,7 @@ This is the `arl-escrow` v0.2.0 wire format and committee decision rules, withou
 - Extension, not verbatim: `X-ARL-Job` is `<network>:<contract>:<job id>`, for example `stellar:testnet:C...:17`, read from the right because the CAIP-2 network holds a colon. The spec form has three parts and a numeric chain id.
 - Rejection rule follows upstream: rejected only once the threshold can no longer be reached, `rejections > n - threshold`. Approvals must name the kernel work hash. A rejection may name the zero hash or that work hash.
 - Upstream vectors: `npm run check-vectors` prints "15 of 18 upstream vectors pass, out of scope: reexec-overturned, overturned-without-ruling, ruling-flag-mismatch". The vendored file's sha256 is `cb57bd0f70a3fc74dc52159e69ab0d191877dbc411e12ccc90ece952d1525a2f`, upstream arlcoin.io commit `3ce324e948`, Apache-2.0 notice in `vendor/arl-evidence-v0.2.0/LICENSE`. The port covers the settlement binding and committee decision checks. It does not port the document schema checks (`parseTask`, `parseProof`, `parsePolicy`).
-- All 18 upstream vectors use n=3 and threshold 2, where the old rule `rejections >= threshold` and the upstream rule agree. No vector can tell them apart, so my own tests do: `rule_n4_t3_two_rejections_decide_rejected` and `rule_n5_t2_two_rejections_stay_pending_and_early_finalize_reverts`. I changed the rule to `rejections >= threshold` once and ran `cargo test --locked -p arl-evaluator`. Three tests failed (the `tally` unit test and those two). I restored it and all 34 passed.
+- All 18 upstream vectors use n=3 and threshold 2, where the old rule `rejections >= threshold` and the upstream rule agree. No vector can tell them apart, so my own tests do: `rule_n4_t3_two_rejections_decide_rejected` and `rule_n5_t2_two_rejections_stay_pending_and_early_finalize_reverts`. I changed the rule to `rejections >= threshold` once and ran `cargo test --locked -p arl-evaluator`. Three tests failed (the `tally` unit test and those two). I restored it and all of them passed.
 
 ## Spec limits on Stellar
 
@@ -319,7 +319,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - The seller sends the full answer before any vote. A buyer keeps it even if the job ends in a refund.
 - An approved job that nobody finalizes before `expires_at` can still be refunded.
 - Opening each recorded testnet job cost more than the work it paid for. The five jobs of 2026-12-15 cost about 13.8 million stroops each against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. Settling job 7 cost 61970753 more, so that 1 XLM job cost about 17 XLM in those two transactions. Market fit gives the job size where the cost makes sense.
-- The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer and the buyer gets a 409.
+- The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer. The buyer then gets a 409 while the job is still Funded, and a 402 once the work is submitted.
 - A standard x402 client cannot pay this scheme. A buyer has to open the job on chain with `router.open` or the four separate calls. In this repository only `npm run record-jobs` does that. `src/buyer.mjs` checks terms and answers and never opens or funds a job.
 - Only the seller has a start command. I ship no command that starts a buyer or a member on its own, and the served seller sells one fixed request with one fixed member list.
 - After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.

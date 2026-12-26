@@ -5,8 +5,8 @@ import { tally } from './verify.mjs';
 const ZERO = '0x' + '00'.repeat(32);
 
 /**
- * One committee member for one job. Reads the request from chain, re-runs the policy, accepts,
- * waits for the submit, then votes. A transaction that cannot be read is retried until the window
+ * One committee member for one job. Reads the request from chain, accepts, waits for the submit,
+ * re-runs the policy, then votes. A transaction that cannot be read is retried until the window
  * ends, and only then does the member abstain. It never sees the seller's bytes.
  * @returns {Promise<'approved'|'rejected'|'abstained'|'refused'>}
  */
