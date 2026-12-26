@@ -53,7 +53,7 @@ Then check the terms and the contracts:
 npm run terms
 ```
 
-Expected: a JSON 402 body with `scheme` `arl-escrow` and the three contract ids you just saw.
+Expected: a JSON 402 body with `scheme` `arl-escrow`, your kernel id as `extra.jobs` and your evaluator id as `extra.evaluator`. The router is not part of the terms.
 
 ## 4. Record the five jobs
 

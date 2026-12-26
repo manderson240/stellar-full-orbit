@@ -48,7 +48,7 @@ Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both
 
 ### See it work
 
-- Watch the [demo video](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2 minutes 46 seconds long.
+- Watch the [demo video](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2 minutes 48 seconds long.
 - Run `npm ci && npm run demo`. It needs Node, but no wallet and no key. It replays five recorded testnet jobs and compares each one's state, work hash and vote counts with the live chain.
 - The five jobs show five different endings: paid, rejected, declined by the seller, expired, and expired after a late delivery. One paid job: [opened](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
 
