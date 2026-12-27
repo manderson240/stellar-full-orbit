@@ -1,4 +1,5 @@
 import { rpc, Contract, TransactionBuilder, Account, Networks, scValToNative, nativeToScVal, Address, xdr, BASE_FEE } from '@stellar/stellar-sdk';
+import { toHex as hex } from './keccak.mjs';
 
 // Read only access to the public testnet Soroban RPC. It signs nothing and holds no key.
 // Reads are simulations from a public account, so they need no funds and no secret.
@@ -6,7 +7,6 @@ import { rpc, Contract, TransactionBuilder, Account, Networks, scValToNative, na
 export const RPC_URL = 'https://soroban-testnet.stellar.org';
 const SIM_SOURCE = 'GCLWKHHHGBOYXMTSFBJNGCFEWIQ4NZWAGZR6GPB4NLMSLBYW4UP3N4SQ';
 
-const hex = (b) => '0x' + Buffer.from(b).toString('hex');
 const bits = (mask, list) => list.filter((_, i) => (mask >> i) & 1);
 const popcount = (m) => bits(m, Array.from({ length: 32 })).length;
 const variant = (v) => (Array.isArray(v) ? v[0] : v);

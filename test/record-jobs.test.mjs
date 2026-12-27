@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { recordJobs } from '../src/record-jobs.mjs';
-import { verifySnapshot } from '../src/verify.mjs';
+import { verifySnapshot } from '../src/compare.mjs';
 import { deliverableOf } from '../src/deliverable.mjs';
 import { keccak256, toHex } from '../src/keccak.mjs';
 import { specBytes } from '../src/policy.mjs';
