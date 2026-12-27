@@ -116,6 +116,7 @@ export function mountLive({ $, connect }) {
     if ($('live-now').textContent !== v.now) $('live-now').textContent = v.now;
     $('live-now').className = v.mood;
     $('live-start').hidden = !v.canStart;
+    $('live-honest').className = v.canRetry ? 'quiet' : ''; // one dark button at a time
     $('live-votes').hidden = !v.canVote;
     $('live-retry').hidden = !v.canRetry;
     $('live-ask').textContent = v.ask;

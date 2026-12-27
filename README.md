@@ -36,54 +36,6 @@ Status on 2026-12-23: the contracts are deployed on Stellar testnet, five jobs a
 
 Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4
 
-## Quickstart
-
-Run the commands in How to run below. `npm test` is the one that matters first. Real output, no key. `check-vectors` is from 2026-12-15 and `verify` from 2026-12-23:
-
-```
-$ npm run check-vectors
-vectors.json sha256 cb57bd0f70a3fc74dc52159e69ab0d191877dbc411e12ccc90ece952d1525a2f matches the pin (arlcoin.io 3ce324e948)
-Apache-2.0 notice: present (vendor/arl-evidence-v0.2.0/LICENSE)
-pass         reexec-completed                     valid bundle accepted
-pass         reexec-rejected                      valid bundle accepted
-out of scope reexec-overturned                    needs the arbiter ruling
-pass         policy-hash                          refused: policy_hash
-pass         other-job                            refused: job id differs
-pass         other-description                    refused: does not name this task
-pass         other-budget                         refused: budget differs
-pass         other-spec-hash                      refused: specHash differs
-pass         other-deliverable                    refused: not this proof's
-pass         outsider-vote                        refused: outside the committee
-pass         double-vote                          refused: double vote
-pass         approval-other-deliverable           refused: another deliverable
-pass         approved-without-threshold           refused: without enough approvals
-pass         finalize-settlement-mismatch         refused: disagree
-out of scope overturned-without-ruling            needs the arbiter ruling
-out of scope ruling-flag-mismatch                 needs the arbiter ruling
-pass         duplicate-committee-member           refused: duplicate committee member
-pass         rejected-while-threshold-reachable   refused: threshold was still reachable
-15 of 18 upstream vectors pass, out of scope: reexec-overturned, overturned-without-ruling, ruling-flag-mismatch
-Settlement binding and committee decision checks are ported. Document schema checks (parseTask, parseProof, parsePolicy) are not.
-
-$ npm run verify
-fixture.json: FIXTURE, not testnet evidence (3 jobs)
-  job fixture-1 completed                 deliverable matches  tally matches  settle tx none, fixture
-  job fixture-2 rejected                  deliverable matches  tally matches  settle tx none, fixture
-  job fixture-3 declined                  deliverable n/a      tally n/a      settle tx none, fixture
-testnet.json: recorded (5 jobs)
-  job 2 completed                 deliverable matches  tally matches  settle tx 5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048
-  job 3 rejected                  deliverable matches  tally matches  settle tx 734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0
-  job 4 declined                  deliverable n/a      tally n/a      settle tx 927989621cf54cf40f2c218c7bad31b13593f7d2e0b2bc3a98599c9a7467aa0b
-  job 5 expired                   deliverable n/a      tally n/a      settle tx 828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c
-  job 6 expired-after-late-submit deliverable matches  tally n/a      settle tx b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472
-RESULT: 5 recorded jobs checked
-  live job 2: kernel Completed, snapshot completed, votes 2 yes 0 no, matches
-  live job 3: kernel Rejected, snapshot rejected, votes 0 yes 2 no, matches
-  live job 4: kernel Rejected, snapshot declined, votes 0 yes 0 no, matches
-  live job 5: kernel Expired, snapshot expired, votes 0 yes 0 no, matches
-  live job 6: kernel Expired, snapshot expired-after-late-submit, votes 0 yes 0 no, matches
-```
-
 ## Use it in your own build
 
 A job on the same stellar-8183 kernel can name this contract as its evaluator, with no change to the kernel. The evaluator serves one kernel, set when it is deployed, so for another kernel you deploy your own copy. A buyer can sign one call to `router.open`, or your contract can make the same calls itself:
@@ -179,6 +131,54 @@ npm run terms
 
 `npm run verify` reads `docs/` and the public testnet RPC. `npm run terms` reads only `docs/deployments.json`. Last read of live state: 2026-12-23, from a fresh clone. `npm run verify` exited 0. On 2026-12-27 every transaction hash in this README, in `docs/jobs.json`, `docs/serve-check.json` and `docs/live-runs.json` answered on `https://horizon-testnet.stellar.org` as successful, with a time after 2026-12-14 16:00Z.
 
+## Quickstart
+
+Run the commands in How to run below. `npm test` is the one that matters first. Real output, no key. `check-vectors` is from 2026-12-15 and `verify` from 2026-12-23:
+
+```
+$ npm run check-vectors
+vectors.json sha256 cb57bd0f70a3fc74dc52159e69ab0d191877dbc411e12ccc90ece952d1525a2f matches the pin (arlcoin.io 3ce324e948)
+Apache-2.0 notice: present (vendor/arl-evidence-v0.2.0/LICENSE)
+pass         reexec-completed                     valid bundle accepted
+pass         reexec-rejected                      valid bundle accepted
+out of scope reexec-overturned                    needs the arbiter ruling
+pass         policy-hash                          refused: policy_hash
+pass         other-job                            refused: job id differs
+pass         other-description                    refused: does not name this task
+pass         other-budget                         refused: budget differs
+pass         other-spec-hash                      refused: specHash differs
+pass         other-deliverable                    refused: not this proof's
+pass         outsider-vote                        refused: outside the committee
+pass         double-vote                          refused: double vote
+pass         approval-other-deliverable           refused: another deliverable
+pass         approved-without-threshold           refused: without enough approvals
+pass         finalize-settlement-mismatch         refused: disagree
+out of scope overturned-without-ruling            needs the arbiter ruling
+out of scope ruling-flag-mismatch                 needs the arbiter ruling
+pass         duplicate-committee-member           refused: duplicate committee member
+pass         rejected-while-threshold-reachable   refused: threshold was still reachable
+15 of 18 upstream vectors pass, out of scope: reexec-overturned, overturned-without-ruling, ruling-flag-mismatch
+Settlement binding and committee decision checks are ported. Document schema checks (parseTask, parseProof, parsePolicy) are not.
+
+$ npm run verify
+fixture.json: FIXTURE, not testnet evidence (3 jobs)
+  job fixture-1 completed                 deliverable matches  tally matches  settle tx none, fixture
+  job fixture-2 rejected                  deliverable matches  tally matches  settle tx none, fixture
+  job fixture-3 declined                  deliverable n/a      tally n/a      settle tx none, fixture
+testnet.json: recorded (5 jobs)
+  job 2 completed                 deliverable matches  tally matches  settle tx 5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048
+  job 3 rejected                  deliverable matches  tally matches  settle tx 734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0
+  job 4 declined                  deliverable n/a      tally n/a      settle tx 927989621cf54cf40f2c218c7bad31b13593f7d2e0b2bc3a98599c9a7467aa0b
+  job 5 expired                   deliverable n/a      tally n/a      settle tx 828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c
+  job 6 expired-after-late-submit deliverable matches  tally n/a      settle tx b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472
+RESULT: 5 recorded jobs checked
+  live job 2: kernel Completed, snapshot completed, votes 2 yes 0 no, matches
+  live job 3: kernel Rejected, snapshot rejected, votes 0 yes 2 no, matches
+  live job 4: kernel Rejected, snapshot declined, votes 0 yes 0 no, matches
+  live job 5: kernel Expired, snapshot expired, votes 0 yes 0 no, matches
+  live job 6: kernel Expired, snapshot expired-after-late-submit, votes 0 yes 0 no, matches
+```
+
 ## How to run
 
 Needs Node 22.13 or newer. One command starts the demo, with no key, no environment variables and no Rust:
@@ -245,7 +245,7 @@ The spec's own section 7 lists four limits.
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
 | Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold, vote counts, amount, buyer and seller. The last three are recorded in `docs/deployments.json`, not in the snapshot. It also checks `docs/steps.json` against its hash file, which is not a signature either, against the snapshot on the fingerprint, the votes and the last transaction, and against `docs/deployments.json` on the money. It does not look up the linked transactions. These two parts are read only. |
-| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. If a vote or the payout gets no answer, Try again repeats it on the same job, after looking for the first transaction so it is never sent twice. On 27 December 2026 I recorded five jobs with it. [Job 9](https://testnet.steexp.com/tx/53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3) paid the seller and [job 10](https://testnet.steexp.com/tx/a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039) refunded the buyer, both from `npm run try`. [Job 11](https://testnet.steexp.com/tx/fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771) ran from the page on a laptop, with one no and two yes votes, and paid the seller. [Job 12](https://testnet.steexp.com/tx/5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d) also ran from the page and refunded the buyer. [Job 15](https://testnet.steexp.com/tx/271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a) did the same, and the demo video shows it. Every transaction is in `docs/live-runs.json`. The fee shown at the end counts the contract calls and leaves out the faucet and account setup. |
+| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. If a vote or the payout gets no answer for about 45 seconds, the page offers Try again. That repeats it on the same job, after looking for the first transaction so it is never sent twice. On 27 December 2026 I recorded five jobs with it. [Job 9](https://testnet.steexp.com/tx/53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3) paid the seller and [job 10](https://testnet.steexp.com/tx/a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039) refunded the buyer, both from `npm run try`. [Job 11](https://testnet.steexp.com/tx/fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771) ran from the page on a laptop, with one no and two yes votes, and paid the seller. [Job 12](https://testnet.steexp.com/tx/5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d) also ran from the page and refunded the buyer. [Job 15](https://testnet.steexp.com/tx/271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a) did the same, and the demo video shows it. Every transaction of those five is in `docs/live-runs.json`. The other jobs I opened from number 13 on are test runs made while checking the page. In job 19 I blocked an answer on purpose and left the job unfinished. The fee shown at the end counts the contract calls and leaves out the faucet and account setup. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
@@ -315,7 +315,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 164 |
+| Node | `npm test` | 166 |
 
 The Node suite covers the demo page's steps, its check and the job a visitor runs, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -403,7 +403,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/terms.mjs | 90 |
 | src/try.mjs | 79 |
 | src/verify.mjs | 83 |
-| src/wallet.mjs | 123 |
+| src/wallet.mjs | 125 |
 | test/adapters.test.mjs | 252 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
@@ -413,7 +413,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/live-job.test.mjs | 128 |
-| test/live-page.test.mjs | 189 |
+| test/live-page.test.mjs | 206 |
 | test/member.test.mjs | 94 |
 | test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
@@ -421,14 +421,14 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 155 |
-| test/wallet.test.mjs | 166 |
+| test/wallet.test.mjs | 186 |
 | web/style.css | 89 |
-| web/live.mjs | 141 |
+| web/live.mjs | 142 |
 | web/page.mjs | 99 |
 | web/sdk.mjs | 11 |
 | web/story.mjs | 157 |
 | index.html | 79 |
-| total | 6181 |
+| total | 6221 |
 
 ## Future roadmap
 

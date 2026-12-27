@@ -32,7 +32,10 @@ function fakeServer({ answers = [], returns = 9n, prepareFails = [], sendFails =
   };
   return s;
 }
-const walletOn = (server, over) => createWallet({ server, kernel: KERNEL, evaluator: EVALUATOR, router: ROUTER, sleep: async () => {}, ...over });
+const walletOn = (server, over) => {
+  let ms = 0; // the waits move this clock, so no test takes real time
+  return createWallet({ server, kernel: KERNEL, evaluator: EVALUATOR, router: ROUTER, sleep: async (t) => { ms += t; }, clock: () => ms, ...over });
+};
 const decoded = (tx) => {
   const { contractAddress, functionName, args } = tx.operations[0].func.invokeContract;
   return { by: tx.source, contract: StrKey.encodeContract(contractAddress.contractId?.value ?? contractAddress.value.value ?? contractAddress.value), fn: functionName.toString(), args: args.map(scValToNative) };
@@ -108,7 +111,7 @@ test('a lost answer never sends a second transaction while the first may still l
   const lost = fakeServer({ sendFails: 1 });
   await walletOn(lost).finalize('9');
   assert.equal(lost.sent.length, 1);
-  const quiet = fakeServer({ answers: Array(40).fill('silent') });
+  const quiet = fakeServer({ answers: Array(60).fill('silent') });
   await assert.rejects(walletOn(quiet).finalize('9'), /stopped answering/);
   assert.equal(quiet.sent.length, 1);
 });
@@ -130,7 +133,7 @@ test('a node that never moves on is given up, instead of being asked for ever', 
 });
 
 test('calling again after an unknown answer finds the first transaction instead of sending a second', async () => {
-  const s = fakeServer({ answers: Array(30).fill('silent') });
+  const s = fakeServer({ answers: Array(45).fill('silent') });
   const w = walletOn(s);
   const m = w.committee[0];
   await assert.rejects(w.vote('9', m, true, H('55'), H('55')), /is unknown/);
@@ -139,11 +142,28 @@ test('calling again after an unknown answer finds the first transaction instead 
   assert.equal(s.sent.length, 1);
   await w.finalize('9'); // another account is not held up by it
   assert.equal(s.sent.length, 2);
-  const gone = fakeServer({ answers: [...Array(30).fill('silent'), 'late', 'SUCCESS'] });
+  const gone = fakeServer({ answers: [...Array(45).fill('silent'), 'late', 'SUCCESS'] });
   const v = walletOn(gone);
   await assert.rejects(v.finalize('9'), /is unknown/);
   await v.finalize('9');
   assert.equal(gone.sent.length, 2); // the first ran out of time, so it can never land
+});
+
+test('a server that hangs is given up after about 45 seconds without an answer, not after minutes', async () => {
+  let ms = 0;
+  let asked = 0;
+  const s = Object.assign(fakeServer(), { getTransaction: async () => { asked += 1; ms += 15000; throw new Error('timeout of 15000ms exceeded'); } });
+  const w = walletOn(s, { sleep: async (t) => { ms += t; }, clock: () => ms });
+  await assert.rejects(w.finalize('9'), /is unknown/);
+  assert.equal(asked, 3);
+  assert.ok(ms < 50000, `${ms} ms`);
+  // An answer that is only slow to come is still waited for, as long as the server talks.
+  const slow = fakeServer();
+  let polls = 0;
+  slow.getTransaction = async () => (++polls < 50 ? { status: 'NOT_FOUND', latestLedgerCloseTime: LEDGER } : { status: 'SUCCESS' });
+  let t = 0;
+  assert.match((await walletOn(slow, { sleep: async (x) => { t += x; }, clock: () => t }).finalize('9')).txHash, /^[0-9a-f]{64}$/);
+  assert.ok(t > 45000);
 });
 
 test('a testnet server that does not answer is named, and the faucet is not asked', async () => {

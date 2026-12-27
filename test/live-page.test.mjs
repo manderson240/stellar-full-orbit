@@ -114,6 +114,23 @@ test('a payout that fails is tried again without a new vote, and a payout that l
   assert.deepEqual([sent, chain.votes.length, last().txs.match(/<li>/g).length], [1, 2, 10]);
 });
 
+test('only Try again looks like the next step while a job is stuck', async () => {
+  const at = {};
+  const $ = (id) => (at[id] ??= { hidden: false, className: '', textContent: '', focus() {}, scrollIntoView() {}, getBoundingClientRect: () => ({ top: 9 }), insertAdjacentHTML() {} });
+  const { tools } = setUp();
+  const real = tools.wallet.vote;
+  tools.wallet.vote = async () => { throw new Error('late'); };
+  mountLive({ $, connect: async () => tools });
+  await $('live-honest').onclick();
+  await $('live-yes').onclick();
+  assert.equal($('live-retry').hidden, false);
+  assert.equal($('live-honest').className, 'quiet');
+  tools.wallet.vote = real;
+  await $('live-again').onclick();
+  await $('live-yes').onclick();
+  assert.equal($('live-honest').className, '');
+});
+
 test('leaving a stuck job for a new one works', async () => {
   const { live, tools, last } = setUp();
   await live.start(true);

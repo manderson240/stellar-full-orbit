@@ -7,6 +7,7 @@ import { fromHex, toHex } from './keccak.mjs';
 
 const PASSPHRASE = Networks.TESTNET;
 const SECONDS = 60; // a transaction in no ledger by then can never land, so sending it again is safe
+const SILENCE = 45_000; // milliseconds without any answer before the caller is told
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class WalletError extends Error {
@@ -22,21 +23,22 @@ const hash = (h) => bytes(fromHex(h));
 const addr = (a) => new Address(a).toScVal();
 
 /** @param {{server:object, kernel:string, evaluator:string, router:string}} o server is an rpc.Server */
-export function createWallet({ server, kernel, evaluator, router, sleep = pause, pollMs = 1000, retryMs = 3000, tries = 5 }) {
+export function createWallet({ server, kernel, evaluator, router, sleep = pause, clock = Date.now, pollMs = 1000, retryMs = 3000, tries = 5 }) {
   const [buyer, seller, ...reviewers] = Array.from({ length: 5 }, () => Keypair.random());
   const byId = new Map([buyer, seller, ...reviewers].map((k) => [k.publicKey(), k]));
   const unknown = new Map(); // by account: the last transaction whose answer never came
 
   /** The answer for one sent transaction, or null once the ledger clock says it can no longer land. */
   async function landed(txHash, maxTime) {
-    for (let i = 0, silent = 0; i < 180 && silent < 30; i++) {
+    let heard = clock();
+    for (let i = 0; i < 180 && clock() - heard < SILENCE; i++) {
       try {
         const got = await server.getTransaction(txHash);
         if (got.status !== 'NOT_FOUND') return got;
         if (Number(got.latestLedgerCloseTime) > maxTime) return null;
-        silent = 0;
+        heard = clock();
       } catch {
-        silent += 1; // a failed read is not an answer, so ask again
+        // A failed read is not an answer, so ask again.
       }
       await sleep(pollMs);
     }
