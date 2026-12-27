@@ -2,9 +2,11 @@
 
 Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money. If the deadline passes before the money is released, the buyer can get it back.
 
+**[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop. It needs no wallet, no key and no install. Each step links its transactions, and a button compares the recorded job with the live chain.
+
 ## For judges: check it with one command
 
-No wallet and no key. It needs Node 22.13 or newer and a network connection.
+The page checks the paid job and the rejected one. This command checks all five recorded jobs. No wallet and no key. It needs Node 22.13 or newer and a network connection.
 
 ```
 npm ci && npm run demo
@@ -15,6 +17,8 @@ It replays five recorded testnet jobs, each with a different ending, and compare
 - **A paid job:** [opened](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
 - **A rejected job:** [refunded to the buyer](https://stellar.expert/explorer/testnet/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) after two reviewers voted no.
 - **What is not done yet:** no users, no audit and testnet only. I ran every side of these jobs myself, reviewers included. See Limits.
+
+The page is static files in this repository. To open it from a clone, run `python3 -m http.server 8000` in the folder and go to `http://localhost:8000`.
 
 ## In detail
 
@@ -238,6 +242,7 @@ The spec's own section 7 lists four limits.
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
+| Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold and vote counts. It does not look up the linked transactions. It is read only and cannot open a job. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
@@ -307,9 +312,9 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 109 |
+| Node | `npm test` | 124 |
 
-The Node suite includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
+The Node suite covers the demo page's steps and its check, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
 ## Limits
 
@@ -332,7 +337,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 - `configure` refuses a vote window above 2592000 seconds (30 days), and the seller refuses a job whose on chain `voteWindow` differs from the terms.
 - Testnet only. Nothing is audited.
 - A rebuild gives other wasm hashes unless the compiler matches. The deployed contracts carry Rust 1.93.0 in their metadata (`stellar contract info meta`). On 2026-12-23 I rebuilt the same source with Rust 1.100.1 and all three hashes differed from `docs/deployments.json`. I have not repeated the build with 1.93.0 from a fresh clone, so I do not claim a reproducible build.
-- `docs/jobs.json` lists open and settle transactions only. `voteTxs` is empty for all five jobs, so no vote transaction is linked here. Approval and rejection counts are read from the evaluator contract.
+- `docs/jobs.json` lists open and settle transactions only. `voteTxs` is empty for all five jobs. `docs/steps.json` has every transaction of jobs 2 and 3, votes included, and the demo page links them. For jobs 4 to 6 only the open and settle transactions are linked. Approval and rejection counts are read from the evaluator contract.
 - The five jobs start at job id 2. Job 1 on the kernel is not one of them. It is an unfinished job of mine. On 2026-12-15 my buyer key opened it at 15:56:33Z, my seller key approved the committee and two of my member keys accepted by 15:56:48Z. Nothing was submitted, and the kernel showed it as Funded with no work hash and an expiry of 2026-12-16 15:56:28Z. Job 2 opened at 16:10:33Z. Commit `a5b5af2`, dated 16:10:44Z, changed how an empty `--opt` is passed to `submit`, the next step job 1 never reached. I kept no log of that attempt, so I do not state its cause.
 - The explorer pages cannot be confirmed by a plain request, see Live on testnet.
 - Replay protection lives in memory only. The seller keeps the job ids it already answered in a `Set` (`src/seller.mjs`), so a restart forgets them and a job still open on chain could be answered again.
@@ -341,7 +346,7 @@ The Node suite includes the `X-ARL-Job` right to left parser, one failing test p
 
 ## Integrity checklist
 
-- Vendored, unmodified, one commit each: `vendor/stellar-8183` at `97363501078154c65179208985e56ebb3b326ec7` (MIT) and `vendor/arl-evidence-v0.2.0` at `3ce324e9487ad0ac88ce8e9537128aeea2ffe377` (Apache-2.0). See each `VENDORED.md`.
+- Vendored, unmodified, one commit each: `vendor/stellar-8183` at `97363501078154c65179208985e56ebb3b326ec7` (MIT), `vendor/arl-evidence-v0.2.0` at `3ce324e9487ad0ac88ce8e9537128aeea2ffe377` (Apache-2.0) and `vendor/stellar-sdk-17.5.0`, the browser build of the Stellar SDK that the demo page loads (Apache-2.0). See each `VENDORED.md`.
 - Vector file pin: sha256 `cb57bd0f70a3fc74dc52159e69ab0d191877dbc411e12ccc90ece952d1525a2f`, checked by `npm run check-vectors` and a test.
 - First commit time: `git log --reverse --format=%cI | head -1`.
 - No secrets: `git grep -nE 'S[A-Z2-7]{55}'` returns nothing.
@@ -373,6 +378,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/chain.mjs | 32 |
 | src/check-vectors.mjs | 58 |
 | src/cli.mjs | 79 |
+| src/compare.mjs | 52 |
 | src/deliverable.mjs | 9 |
 | src/demo.mjs | 8 |
 | src/deploy.mjs | 95 |
@@ -380,17 +386,18 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/horizon.mjs | 10 |
 | src/jcs.mjs | 22 |
 | src/keccak.mjs | 87 |
-| src/loc.mjs | 24 |
+| src/loc.mjs | 25 |
 | src/member.mjs | 85 |
 | src/policy.mjs | 54 |
 | src/record-jobs.mjs | 180 |
+| src/record-steps.mjs | 63 |
 | src/rpc-check.mjs | 16 |
 | src/rpc.mjs | 79 |
 | src/seller.mjs | 136 |
 | src/serve.mjs | 45 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
-| src/verify.mjs | 124 |
+| src/verify.mjs | 83 |
 | test/adapters.test.mjs | 252 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
@@ -400,21 +407,29 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/member.test.mjs | 94 |
+| test/page.test.mjs | 163 |
 | test/record-jobs.test.mjs | 130 |
+| test/record-steps.test.mjs | 46 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
-| test/verify.test.mjs | 146 |
-| total | 4412 |
+| test/verify.test.mjs | 147 |
+| web/style.css | 79 |
+| web/page.mjs | 82 |
+| web/sdk.mjs | 11 |
+| web/story.mjs | 123 |
+| index.html | 65 |
+| total | 5057 |
 
 ## Future roadmap
 
-- Record the vote transactions in `docs/jobs.json` next to the open and settle hashes.
+- Link every transaction of jobs 4 to 6 too, as `docs/steps.json` does for jobs 2 and 3.
 - Fold the provider approval into `router.open`.
 - Add a dispute layer with a challenge window and a bond.
 
 ## Hackathon deliverables
 
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
+- Demo page: https://manderson240.github.io/stellar-full-orbit/
 - Public repo with this README, How to run and the honesty sections above.
 - Contract ids and transaction hashes: Live on testnet above.
 - Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 168 seconds, narrated by a local text to speech voice. It shows real `npm run verify` and `npm run demo` output.

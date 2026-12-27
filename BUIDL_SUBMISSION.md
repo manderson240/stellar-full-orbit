@@ -29,6 +29,7 @@ Mike Anderson
 ```
 
 ### Links
+- Demo page: https://manderson240.github.io/stellar-full-orbit/
 - GitHub: https://github.com/manderson240/stellar-full-orbit
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
 - Architecture diagram: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png
@@ -48,6 +49,7 @@ Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both
 
 ### See it work
 
+- **[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop, with no wallet and no install. Each step links its transactions, and a button compares the recorded job with the live chain.
 - Watch the [demo video](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2 minutes 48 seconds long.
 - Run `npm ci && npm run demo`. It needs Node, but no wallet and no key. It replays five recorded testnet jobs and compares each one's state, work hash and vote counts with the live chain.
 - The five jobs show five different endings: paid, rejected, declined by the seller, expired, and expired after a late delivery. One paid job: [opened](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
@@ -87,7 +89,7 @@ The seller asks for payment with x402, the web's "payment required" reply, so a 
 ### Built and tested
 
 - Live on Stellar testnet: the stellar-8183 job contract and my two contracts, one for the reviewers and one for the single signature.
-- My 40 contract tests, the job contract's own 27 and 109 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
+- My 40 contract tests, the job contract's own 27 and 124 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
 - The seller server has completed a job on testnet.
 - MIT licensed, and the README shows how to check the recorded jobs.
 

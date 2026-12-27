@@ -1,0 +1,163 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { builtinModules } from 'node:module';
+import { buildStory, runCheck, sceneHtml, checkHtml, EXPLORER } from '../web/story.mjs';
+import { deliverableOf } from '../src/deliverable.mjs';
+
+const url = (f) => new URL(`../${f}`, import.meta.url);
+const read = (f) => readFileSync(url(f), 'utf8');
+const json = (f) => JSON.parse(read(f));
+const page = read('index.html');
+const deployments = json('docs/deployments.json');
+const recorded = json('docs/snapshot/testnet.json');
+const pinned = read('docs/snapshot/testnet.json.keccak256').trim();
+const steps = json('docs/steps.json');
+const jobs = json('docs/jobs.json').jobs;
+const jobOf = (id) => recorded.jobs.find((j) => j.jobId === id);
+const storyOf = (id) => buildStory({ deployments, job: jobOf(id), steps: steps.jobs.find((s) => s.jobId === id).steps });
+
+/** What testnet answers for a job when nothing changed. */
+const honest = (j) => ({
+  getJob: async () => ({ state: j.outcome === 'completed' ? 'Completed' : 'Rejected', workHash: j.workHash }),
+  getConfig: async () => ({ committee: Array(j.committeeSize).fill('G'), threshold: j.threshold, approvals: j.approvals, rejections: j.rejections }),
+});
+const check = (over = {}) => runCheck({ snap: recorded, pinned, jobId: '2', openReader: async () => honest(jobOf('2')), timeoutMs: 1000, ...over });
+
+test('first screen: it says what the product does and offers exactly one button', () => {
+  const intro = page.match(/<section id="intro"[\s\S]*?<\/section>/)[0];
+  assert.equal(intro.match(/<button/g).length, 1);
+  assert.match(intro, /escrow/i);
+  assert.match(intro, /vote/i);
+  assert.match(intro, /testnet/i);
+  for (const id of ['story', 'check']) assert.match(page, new RegExp(`<section id="${id}"[^>]* hidden`), `${id} waits for the button`);
+});
+
+test('limits are on the page: testnet only, no users, no audit, and I ran every side', () => {
+  for (const words of [/testnet only/i, /no users/i, /no (security )?audit/i, /ran every side/i]) assert.match(page, words);
+});
+
+test('every step shows recorded data and links each of its transactions on the explorer', () => {
+  for (const id of ['2', '3']) {
+    const story = storyOf(id);
+    const linked = story.scenes.flatMap((s) => s.txs.map((t) => t.hash));
+    assert.deepEqual([...linked].sort(), steps.jobs.find((s) => s.jobId === id).steps.map((s) => s.tx).sort());
+    story.scenes.forEach((s, i) => {
+      const html = sceneHtml(s, i, story.scenes.length);
+      assert.ok(s.facts.length > 0 && s.txs.length > 0, s.title);
+      for (const t of s.txs) assert.ok(html.includes(`href="${EXPLORER}${t.hash}"`));
+    });
+  }
+});
+
+test('the money ends with the seller after two yes votes, and back with the buyer after two no votes', () => {
+  const paid = storyOf('2').scenes;
+  const refunded = storyOf('3').scenes;
+  assert.deepEqual(paid.map((s) => s.coin), ['escrow', 'escrow', 'escrow', 'escrow', 'seller']);
+  assert.deepEqual(refunded.map((s) => s.coin), ['escrow', 'escrow', 'escrow', 'escrow', 'buyer']);
+  assert.deepEqual(paid.at(-1).seats, ['yes', 'yes', 'empty']);
+  assert.deepEqual(refunded.at(-1).seats, ['no', 'no', 'empty']);
+});
+
+test('steps.json agrees with jobs.json, the snapshot and the deployment', () => {
+  assert.equal(steps.jobs.length, 2);
+  for (const { jobId, steps: list } of steps.jobs) {
+    const row = jobs.find((j) => j.jobId === jobId);
+    const snap = jobOf(jobId);
+    const votes = list.filter((s) => s.fn === 'vote');
+    assert.deepEqual(list.map((s) => s.fn), ['open', 'approve_committee', 'accept', 'accept', 'submit', 'vote', 'vote', 'finalize']);
+    assert.equal(list[0].tx, row.openTx);
+    assert.equal(list.at(-1).tx, row.settleTx);
+    assert.equal(votes.filter((v) => v.approve).length, snap.approvals);
+    assert.equal(votes.filter((v) => !v.approve).length, snap.rejections);
+    assert.equal(list.find((s) => s.fn === 'submit').workHash, snap.workHash);
+    assert.ok(votes.every((v) => deployments.committee.includes(v.by)));
+    const payout = list.at(-1).transfers;
+    assert.deepEqual(list[0].transfers, [{ from: deployments.buyer, to: deployments.jobs, stroops: deployments.amount }]);
+    assert.deepEqual(payout, [{ from: deployments.jobs, to: snap.outcome === 'completed' ? deployments.payTo : deployments.buyer, stroops: deployments.amount }]);
+  }
+});
+
+test('check: it matches when testnet holds the recorded values, and the values are shown', async () => {
+  for (const jobId of ['2', '3']) {
+    const r = await check({ jobId, openReader: async () => honest(jobOf(jobId)) });
+    assert.equal(r.verdict, 'match');
+    assert.deepEqual(r.rows.map((x) => x.field), ['state', 'workHash', 'committeeSize', 'threshold', 'approvals', 'rejections']);
+    assert.match(checkHtml(r), /matches/i);
+  }
+});
+
+test('check: a tampered snapshot is a mismatch, even when its hash file was rewritten too', async () => {
+  const forged = structuredClone(recorded);
+  forged.jobs[0].approvals = 3;
+  const one = await check({ snap: forged });
+  assert.equal(one.verdict, 'mismatch');
+  assert.match(one.problems.join(), /a field was changed/);
+  const both = await check({ snap: forged, pinned: deliverableOf(forged) });
+  assert.equal(both.problems.length, 0);
+  assert.equal(both.verdict, 'mismatch');
+  assert.deepEqual(both.rows.filter((r) => !r.ok).map((r) => r.field), ['approvals']);
+  assert.match(checkHtml(both), /does not match/i);
+});
+
+test('check: a refused call, a failed SDK load and a silent testnet each say nothing was compared', async () => {
+  const refused = { getJob: async () => { throw new TypeError('Failed to fetch'); }, getConfig: async () => { throw new TypeError('Failed to fetch'); } };
+  const silent = { getJob: () => new Promise(() => {}), getConfig: () => new Promise(() => {}) };
+  for (const openReader of [async () => refused, async () => { throw new Error('no sdk'); }, async () => silent]) {
+    const r = await check({ openReader, timeoutMs: 20 });
+    assert.equal(r.verdict, 'unreachable');
+    assert.deepEqual(r.rows, []);
+    assert.match(checkHtml(r), /could not read stellar testnet/i);
+    assert.match(checkHtml(r), /recorded copy/i);
+    assert.doesNotMatch(checkHtml(r), /everything matches/i);
+  }
+});
+
+test('check: a tampered snapshot is still reported when testnet cannot be read', async () => {
+  const forged = structuredClone(recorded);
+  forged.jobs[0].manifest.fee_charged = '1';
+  const r = await check({ snap: forged, openReader: async () => { throw new Error('down'); } });
+  assert.equal(r.verdict, 'mismatch');
+  assert.match(checkHtml(r), /could not read stellar testnet/i);
+});
+
+test('text from the data files is escaped', () => {
+  const s = { title: '<b>x</b>', text: 'a & b', facts: [['k', '<img src=x>']], txs: [] };
+  assert.doesNotMatch(sceneHtml(s, 0, 1), /<b>x|<img/);
+});
+
+test('the page runs in a browser: no node builtin, no Buffer, and every bare import is in the import map', () => {
+  const map = JSON.parse(page.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+  const seen = new Set();
+  const walk = (f) => {
+    if (seen.has(f)) return;
+    seen.add(f);
+    const src = read(f);
+    assert.doesNotMatch(src, /\bBuffer\b|\bprocess\./, f);
+    for (const [, spec] of src.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)'([^']+)'/g)) {
+      assert.ok(!spec.startsWith('node:') && !builtinModules.includes(spec), `${f} imports ${spec}`);
+      if (spec.startsWith('.')) walk(new URL(spec, `file:///${f}`).pathname.slice(1));
+      else walk((map[spec] ?? assert.fail(`${f} imports ${spec}, which is not mapped`)).replace(/^\.\//, ''));
+    }
+  };
+  walk(page.match(/<script type="module" src="\.\/([^"]+)"/)[1]);
+  assert.ok(seen.has('src/rpc.mjs') && seen.has('src/compare.mjs'), 'the page uses the same code as npm run verify');
+});
+
+test('the page loads nothing from another site and may call only the testnet RPC', () => {
+  const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /connect-src 'self' https:\/\/soroban-testnet\.stellar\.org(;|$)/);
+  const inline = page.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
+  assert.ok(csp.includes(`'sha256-${createHash('sha256').update(inline).digest('base64')}'`), 'update the import map hash in the policy');
+  for (const [, src] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) {
+    assert.match(src, /^\.\//);
+    assert.ok(existsSync(url(src)), src);
+  }
+});
+
+test('the vendored SDK bundle is the file npm installs', () => {
+  const v = JSON.parse(read('package.json')).dependencies['@stellar/stellar-sdk'];
+  assert.equal(read(`vendor/stellar-sdk-${v}/stellar-sdk.min.js`), read('node_modules/@stellar/stellar-sdk/dist/stellar-sdk.min.js'));
+});

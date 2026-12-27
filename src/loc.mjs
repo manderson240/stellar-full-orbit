@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const DIRS = [['contracts/evaluator/src', '.rs'], ['contracts/router/src', '.rs'], ['src', '.mjs'], ['test', '.mjs']];
+const DIRS = [['contracts/evaluator/src', '.rs'], ['contracts/router/src', '.rs'], ['src', '.mjs'], ['test', '.mjs'], ['web', '.css'], ['web', '.mjs']];
 
 /** Lines per file for the code written here. vendor/ is not counted. */
 export function countLines() {
@@ -15,6 +15,7 @@ export function countLines() {
       rows.push([`${dir}/${f}`, readFileSync(join(abs, f), 'utf8').split('\n').length - 1]);
     }
   }
+  rows.push(['index.html', readFileSync(join(ROOT, 'index.html'), 'utf8').split('\n').length - 1]);
   return rows;
 }
 

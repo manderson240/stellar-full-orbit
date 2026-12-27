@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gC636tsrgg8YjRrz4oG4k+rdoPlAXz/gDNXxpHoaRoU='; style-src 'self'; img-src 'self'; connect-src 'self' https://soroban-testnet.stellar.org; base-uri 'none'; form-action 'none'">
+<title>Stellar Full Orbit: follow one paid job</title>
+<meta name="description" content="Escrow on Stellar for work a buyer cannot judge alone. Step through one real testnet job, no wallet needed.">
+<link rel="icon" href="./docs/stellar_orbit_logo.svg">
+<link rel="stylesheet" href="./web/style.css">
+<script type="importmap">{"imports":{"@stellar/stellar-sdk":"./web/sdk.mjs"}}</script>
+<script type="module" src="./web/page.mjs"></script>
+</head>
+<body>
+<main>
+<header><span>Stellar Full Orbit</span><a href="https://github.com/manderson240/stellar-full-orbit">Code on GitHub</a></header>
+
+<div class="play">
+<div class="stage" id="stage" data-coin="buyer">
+<svg viewBox="0 0 360 190" role="img" aria-labelledby="stage-title">
+<title id="stage-title">The money is with the buyer. No reviewer has joined yet.</title>
+<path class="rail" d="M52 128H308M126 56L166 104M180 48V96M234 56L194 104"/>
+<circle class="post" cx="52" cy="128" r="25"/><circle class="post" cx="180" cy="128" r="32"/><circle class="post" cx="308" cy="128" r="25"/>
+<text x="52" y="176">Buyer</text><text x="180" y="182">Escrow</text><text x="308" y="176">Seller</text>
+<text x="52" y="38">Reviewers</text>
+<g class="seat" id="seat0" data-is="empty"><circle cx="116" cy="42" r="15"/><path class="tick" d="M109 42l5 6 9-11"/><path class="cross" d="M111 37l10 10m0-10l-10 10"/></g>
+<g class="seat" id="seat1" data-is="empty"><circle cx="180" cy="30" r="15"/><path class="tick" d="M173 30l5 6 9-11"/><path class="cross" d="M175 25l10 10m0-10l-10 10"/></g>
+<g class="seat" id="seat2" data-is="empty"><circle cx="244" cy="42" r="15"/><path class="tick" d="M237 42l5 6 9-11"/><path class="cross" d="M239 37l10 10m0-10l-10 10"/></g>
+<g class="coin"><circle r="18"/><text y="4">1 XLM</text></g>
+</svg>
+</div>
+
+<div class="panel">
+<section id="intro">
+<h1>When a buyer can’t judge the work, a group votes on it</h1>
+<p>Stellar Full Orbit is escrow on Stellar. It holds the buyer’s money until reviewers both sides agreed on have voted. Their vote decides who gets it.</p>
+<button id="start" disabled>Follow one paid job</button>
+<p class="note">Five steps, about a minute, no wallet. It is a real job on Stellar testnet, and I ran every side of it myself.</p>
+<p id="load-error" role="alert" hidden></p>
+<noscript><p>This page needs JavaScript. The same job is in the README on GitHub.</p></noscript>
+</section>
+
+<section id="story" aria-label="The job, step by step" hidden>
+<div id="scene"></div>
+<div class="moves"><button id="back" class="quiet">Back</button><button id="next">Next step</button><button id="other" hidden>Now see a rejected job</button></div>
+</section>
+</div>
+</div>
+
+<section id="check" class="below" hidden>
+<h2>Check it against testnet yourself</h2>
+<p>The steps show a copy I recorded on <span id="recorded-on"></span>. This button reads <span id="check-job"></span> from Stellar testnet and compares its state, the fingerprint, the number of reviewers, the votes needed and both vote counts.</p>
+<button id="run-check" class="quiet">Compare with testnet now</button>
+<div id="result" role="status"></div>
+<p class="note">It does not look up the linked transactions. Open those on the explorer.</p>
+</section>
+
+<section class="below">
+<h2>What is not done yet</h2>
+<p>This is testnet only, with no users and no security audit. I ran every side of these jobs myself, reviewers included, so they show how it works and not that strangers trust it. The contract cannot prove that a reviewer did the work.</p>
+<p>The <a href="https://github.com/manderson240/stellar-full-orbit#limits">README lists the other limits</a>. With Node installed, <code>npm ci && npm run demo</code> checks all five recorded jobs.</p>
+</section>
+</main>
+</body>
+</html>
