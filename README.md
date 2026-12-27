@@ -129,7 +129,7 @@ npm run verify
 npm run terms
 ```
 
-`npm run verify` reads `docs/` and the public testnet RPC. `npm run terms` reads only `docs/deployments.json`. Last read of live state: 2026-12-23, from a fresh clone. `npm run verify` exited 0, and every transaction hash in this README and in `docs/serve-check.json` answered on `https://horizon-testnet.stellar.org` as successful, with a time after 2026-12-14 16:00Z.
+`npm run verify` reads `docs/` and the public testnet RPC. `npm run terms` reads only `docs/deployments.json`. Last read of live state: 2026-12-23, from a fresh clone. `npm run verify` exited 0. On 2026-12-27 every transaction hash in this README, in `docs/jobs.json`, `docs/serve-check.json` and `docs/live-runs.json` answered on `https://horizon-testnet.stellar.org` as successful, with a time after 2026-12-14 16:00Z.
 
 ## Quickstart
 
@@ -358,7 +358,7 @@ The Node suite covers the demo page's steps, its check and the job a visitor run
 
 ## Prior work
 
-The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed and all transactions sent on 2026-12-15 and 2026-12-21.
+The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed on 2026-12-15. Jobs 2 to 6 ran that day, jobs 7 and 8 on 2026-12-21, and jobs 9 to 12 on 2026-12-27.
 
 Work this build uses that existed before the start:
 
@@ -442,7 +442,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 - Demo page: https://manderson240.github.io/stellar-full-orbit/
 - Public repo with this README, How to run and the honesty sections above.
 - Contract ids and transaction hashes: Live on testnet above.
-- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 150 seconds, narrated by a local text to speech voice. It shows job 12 running on the demo page and real `npm run verify` output. The wait while the job opens is played at 4x and marked.
+- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 152 seconds, narrated by a local text to speech voice. It shows job 12 running on the demo page and real `npm run verify` output. The wait while the job opens is played at 4x and marked.
 
 ## License
 

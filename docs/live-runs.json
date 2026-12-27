@@ -184,43 +184,43 @@
       "contractFeesXlm": "0.4042606",
       "transactions": [
         {
-          "step": "Accounts made and filled\n5868e2\u20267315",
+          "step": "Accounts made and filled",
           "txHash": "5868e24475674a8ca59754026a032e24c52c094f348763ca921fb9e44e6a7315"
         },
         {
-          "step": "Buyer opens the job and locks the money\n59ed22\u20261272",
+          "step": "Buyer opens the job and locks the money",
           "txHash": "59ed22ed27ee8bdd3721859fc1321258d3657ea8814ba274720dd8a00e4e1272"
         },
         {
-          "step": "Seller approves the reviewers\n72090b\u2026e08a",
+          "step": "Seller approves the reviewers",
           "txHash": "72090b1e4510090471bebae418a54975e1f9b93ec40dd197dc8fd47e2e9ae08a"
         },
         {
-          "step": "Reviewer 2 joins\n035f49\u20263bd2",
+          "step": "Reviewer 2 joins",
           "txHash": "035f4981c337d9e9c19823b1f43dcca9ac1a9f44ec68ebc6907fcb8871783bd2"
         },
         {
-          "step": "Reviewer 3 joins\n2d44f9\u2026ed46",
+          "step": "Reviewer 3 joins",
           "txHash": "2d44f9d81b1467a1893a279f45f32d6f42a366959d62c77c1c452acd3fd4ed46"
         },
         {
-          "step": "Reviewer 1 joins\n5cf2d0\u2026abba",
+          "step": "Reviewer 1 joins",
           "txHash": "5cf2d07f45d0f817d86ade0223c9fe15d7843a7acbba9c1d39058e791931abba"
         },
         {
-          "step": "Seller hands in the answer\n66562a\u20262604",
+          "step": "Seller hands in the answer",
           "txHash": "66562a5da368589a046ef05c23d5c2cdb58aef3445814414733b156b1af22604"
         },
         {
-          "step": "Reviewer 1 votes no\n0ae983\u2026e10b",
+          "step": "Reviewer 1 votes no",
           "txHash": "0ae983e62cc8351ead47ecb025f11b4b8a7ab1874a35217be46883b64cc5e10b"
         },
         {
-          "step": "Reviewer 2 votes no\n82a356\u2026c4cd",
+          "step": "Reviewer 2 votes no",
           "txHash": "82a356eb662b0ff0ebe4bfe1de5a9aa09069e98f110e48efc751e831dc50c4cd"
         },
         {
-          "step": "The buyer is refunded\n5a1ae3\u2026475d",
+          "step": "The buyer is refunded",
           "txHash": "5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d"
         }
       ]

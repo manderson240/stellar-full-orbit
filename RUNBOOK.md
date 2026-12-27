@@ -88,7 +88,7 @@ Expected: `seller listening on http://127.0.0.1:8402/explain`. A request with no
 
 ## 7. Then
 
-Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files or in `docs/serve-check.json`. The one exception is the sha256 of the upstream vectors file, which is pinned in `src/check-vectors.mjs`. After your own deployment the README and the BUIDL file still name my ids, so that test fails until you replace them.
+Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files, in `docs/serve-check.json` or in `docs/live-runs.json`. The one exception is the sha256 of the upstream vectors file, which is pinned in `src/check-vectors.mjs`. After your own deployment the README and the BUIDL file still name my ids, so that test fails until you replace them.
 
 ## If a CLI call fails
 
