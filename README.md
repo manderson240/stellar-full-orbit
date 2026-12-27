@@ -22,6 +22,20 @@ To run your own job from a terminal instead, use `npm run try`. It asks whether 
 
 The page is static files in this repository. To open it from a clone, run `python3 -m http.server 8000` in the folder and go to `http://localhost:8000`.
 
+## In detail
+
+This is a committee evaluator for ERC-8183 jobs on Soroban.
+
+A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, and anyone can check the result with no key. I built the part that stellar-8183 lists as a non-goal: an evaluator contract that pays only after the committee approves and refunds on a rejection, a timed out vote or a seller decline, and a router that opens a funded job in one buyer signature. Five real testnet jobs cover five outcomes, and `npm run verify` checks them against the chain. Around the contracts sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller you can start, the buyer's checks, a committee member function and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that at least two of three members must approve before the seller is paid.
+
+Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) on Soroban, using the [Stellar developer docs](https://developers.stellar.org) toolchain (stellar CLI 30.0.1, soroban-sdk 30.0.0).
+
+Status on 2026-12-23: the contracts are deployed on Stellar testnet, five jobs are recorded and still match the chain, and the seller ran against them through `npm run serve` on 2026-12-21. See Live on testnet.
+
+![Architecture](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png)
+
+Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4
+
 ## Quickstart
 
 Run the commands in How to run below. `npm test` is the one that matters first. Real output, no key. `check-vectors` is from 2026-12-15 and `verify` from 2026-12-23:
@@ -69,20 +83,6 @@ RESULT: 5 recorded jobs checked
   live job 5: kernel Expired, snapshot expired, votes 0 yes 0 no, matches
   live job 6: kernel Expired, snapshot expired-after-late-submit, votes 0 yes 0 no, matches
 ```
-
-## In detail
-
-This is a committee evaluator for ERC-8183 jobs on Soroban.
-
-A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, and anyone can check the result with no key. I built the part that stellar-8183 lists as a non-goal: an evaluator contract that pays only after the committee approves and refunds on a rejection, a timed out vote or a seller decline, and a router that opens a funded job in one buyer signature. Five real testnet jobs cover five outcomes, and `npm run verify` checks them against the chain. Around the contracts sits the x402 `arl-escrow` v0.2.0 wire format: terms, the `X-ARL-Job` header, a seller you can start, the buyer's checks, a committee member function and a checker for the upstream evidence vectors. It is for anyone selling work the buyer cannot judge on the spot, such as a transaction explanation that at least two of three members must approve before the seller is paid.
-
-Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) on Soroban, using the [Stellar developer docs](https://developers.stellar.org) toolchain (stellar CLI 30.0.1, soroban-sdk 30.0.0).
-
-Status on 2026-12-23: the contracts are deployed on Stellar testnet, five jobs are recorded and still match the chain, and the seller ran against them through `npm run serve` on 2026-12-21. See Live on testnet.
-
-![Architecture](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png)
-
-Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4
 
 ## Use it in your own build
 
@@ -245,7 +245,7 @@ The spec's own section 7 lists four limits.
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
 | Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold, vote counts, amount, buyer and seller. The last three are recorded in `docs/deployments.json`, not in the snapshot. It also checks `docs/steps.json` against its hash file, which is not a signature either, against the snapshot on the fingerprint, the votes and the last transaction, and against `docs/deployments.json` on the money. It does not look up the linked transactions. These two parts are read only. |
-| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. If a vote or the payout gets no answer, Try again repeats it on the same job, after looking for the first transaction so it is never sent twice. On 27 December 2026 I recorded four jobs with it. [Job 9](https://testnet.steexp.com/tx/53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3) paid the seller and [job 10](https://testnet.steexp.com/tx/a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039) refunded the buyer, both from `npm run try`. [Job 11](https://testnet.steexp.com/tx/fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771) ran from the page on a laptop, with one no and two yes votes, and paid the seller. [Job 12](https://testnet.steexp.com/tx/5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d) also ran from the page and refunded the buyer, and the demo video shows it. Every transaction is in `docs/live-runs.json`. The fee shown at the end counts the contract calls and leaves out the faucet and account setup. |
+| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. If a vote or the payout gets no answer, Try again repeats it on the same job, after looking for the first transaction so it is never sent twice. On 27 December 2026 I recorded five jobs with it. [Job 9](https://testnet.steexp.com/tx/53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3) paid the seller and [job 10](https://testnet.steexp.com/tx/a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039) refunded the buyer, both from `npm run try`. [Job 11](https://testnet.steexp.com/tx/fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771) ran from the page on a laptop, with one no and two yes votes, and paid the seller. [Job 12](https://testnet.steexp.com/tx/5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d) also ran from the page and refunded the buyer. [Job 15](https://testnet.steexp.com/tx/271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a) did the same, and the demo video shows it. Every transaction is in `docs/live-runs.json`. The fee shown at the end counts the contract calls and leaves out the faucet and account setup. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
@@ -358,7 +358,7 @@ The Node suite covers the demo page's steps, its check and the job a visitor run
 
 ## Prior work
 
-The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed on 2026-12-15. Jobs 2 to 6 ran that day, jobs 7 and 8 on 2026-12-21, and jobs 9 to 12 on 2026-12-27.
+The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed on 2026-12-15. Jobs 2 to 6 ran that day, jobs 7 and 8 on 2026-12-21, and jobs 9 to 12 and job 15 on 2026-12-27.
 
 Work this build uses that existed before the start:
 
@@ -442,7 +442,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 - Demo page: https://manderson240.github.io/stellar-full-orbit/
 - Public repo with this README, How to run and the honesty sections above.
 - Contract ids and transaction hashes: Live on testnet above.
-- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 152 seconds, narrated by a local text to speech voice. It shows job 12 running on the demo page and real `npm run verify` output. The wait while the job opens is played at 4x and marked.
+- Demo video: [docs/stellar_orbit_demo.mp4](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2560x1440, 149 seconds, narrated by a local text to speech voice. It shows job 15 running on the demo page and real `npm run verify` output. The wait while the job opens is played at 4x and marked.
 
 ## License
 
