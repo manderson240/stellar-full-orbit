@@ -16,6 +16,7 @@
     "loc": "node src/loc.mjs",
     "deploy": "node src/deploy.mjs",
     "record-jobs": "node src/record-jobs.mjs",
+    "record-steps": "node src/record-steps.mjs",
     "serve": "node src/serve.mjs",
     "rpc-check": "node src/rpc-check.mjs"
   },
