@@ -4,6 +4,7 @@ import { compareJob, hashProblems, verifySnapshot } from '../src/compare.mjs';
 // Node tests cover all of it. page.mjs only puts the results on the screen.
 
 export const EXPLORER = 'https://testnet.steexp.com/tx/';
+const HORIZON = 'https://horizon-testnet.stellar.org/transactions/';
 
 const SEAT = ['First reviewer', 'Second reviewer', 'Third reviewer'];
 const short = (id) => `${id.slice(0, 4)}…${id.slice(-4)}`;
@@ -33,6 +34,7 @@ export function buildStory({ deployments: d, job, steps, readOn }) {
       text: `The buyer wants a summary of one Stellar transaction. One signature creates the job, names ${job.committeeSize} reviewers and puts the money in the escrow contract.`,
       facts: [['Money locked', xlm(locked.stroops)], ['From the buyer', short(locked.from)], ['Into the escrow', short(locked.to)], ['Yes votes needed', `${job.threshold} of ${job.committeeSize}`]],
       txs: [link('Job opened', open)],
+      payment: open.tx,
       coin: 'escrow', seats: seats([]),
     },
     {
@@ -66,6 +68,7 @@ export function buildStory({ deployments: d, job, steps, readOn }) {
       text: `The vote is in, so anyone can trigger the ${paid ? 'payout' : 'refund'}. It came ${seconds} seconds after the money was locked.`,
       facts: [['Money moved', xlm(moved.stroops)], ['Out of the escrow', short(moved.from)], [paid ? 'To the seller' : 'Back to the buyer', short(moved.to)]],
       txs: [link(paid ? 'Paid out' : 'Refunded', end)],
+      payment: end.tx,
       coin: paid ? 'seller' : 'buyer', seats: voted,
     },
   ];
@@ -73,7 +76,7 @@ export function buildStory({ deployments: d, job, steps, readOn }) {
   return { jobId: job.jobId, paid, source, scenes };
 }
 
-/** The steps come from Horizon and the snapshot from the contracts, so the two must tell the same story. */
+/** The steps come from Horizon, so they must tell the same story as the snapshot and deployments.json. */
 function stepProblems({ steps, job, deployments: d }) {
   const votes = (approve) => steps.filter((s) => s.fn === 'vote' && s.approve === approve).length;
   const moved = (s) => (s.transfers ?? []).map((t) => `${t.stroops} from ${t.from} to ${t.to}`).join();
@@ -88,6 +91,10 @@ function stepProblems({ steps, job, deployments: d }) {
   ].filter(([, shown, recorded]) => shown !== recorded).map(([what, shown, recorded]) => `steps, ${what}: ${shown} is not the recorded ${recorded}`);
 }
 
+/** The snapshot holds no amount, buyer or seller, so those come from deployments.json and are compared with the kernel. */
+const moneyRows = (d, job) => [['amount', d.amount, job.budget], ['buyer', d.buyer, job.client], ['seller', d.payTo, job.provider]]
+  .map(([field, recorded, live]) => ({ field, recorded, live, ok: recorded === live }));
+
 const within = (promise, ms) => {
   let timer;
   const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${ms / 1000} seconds`)), ms); });
@@ -95,16 +102,18 @@ const within = (promise, ms) => {
 };
 
 /**
- * The same checks `npm run verify` makes, for one job, and that the steps shown agree with it. `openReader` loads the chain reader on demand.
+ * The checks `npm run verify` makes, for one job, plus the money and the steps shown. `openReader` loads the chain reader on demand.
  * verdict: match, mismatch (recorded copy or chain disagrees), unreachable (nothing was compared).
  */
-export async function runCheck({ snap, pinned, deployments, steps, jobId, openReader, timeoutMs = 20000 }) {
+export async function runCheck({ snap, pinned, deployments, steps, stepsPinned, jobId, openReader, timeoutMs = 20000 }) {
   const at = snap.jobs.findIndex((j) => j.jobId === jobId);
-  const problems = [...hashProblems(snap, pinned), ...verifySnapshot(snap)[at].problems, ...stepProblems({ steps, job: snap.jobs[at], deployments })];
+  const problems = [...hashProblems(snap, pinned), ...hashProblems(steps, stepsPinned, 'steps'), ...verifySnapshot(snap)[at].problems,
+    ...stepProblems({ steps: steps.jobs.find((j) => j.jobId === jobId).steps, job: snap.jobs[at], deployments })];
   let rows = [];
   let error = null;
   try {
-    ({ rows } = await within(openReader().then((reader) => compareJob(snap.jobs[at], reader)), timeoutMs));
+    const live = await within(openReader().then((reader) => compareJob(snap.jobs[at], reader)), timeoutMs);
+    rows = [...live.rows, ...moneyRows(deployments, live.job)];
   } catch (e) {
     error = String(e?.message ?? e);
   }
@@ -121,11 +130,16 @@ export function sceneHtml(s, i, n) {
 <p>${esc(s.text)}${s.about ? ` ${out(s.about, 'See the transaction it describes')}.` : ''}</p>
 <dl>${s.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
 <h3>On the Stellar explorer</h3>
-<ul class="txs">${s.txs.map((t) => `<li>${out(t.hash, `${esc(t.label)}<span>${esc(t.at)}</span>`)}</li>`).join('')}</ul>`;
+<ul class="txs">${s.txs.map((t) => `<li>${out(t.hash, `${esc(t.label)}<span>${esc(t.at)}</span>`)}</li>`).join('')}</ul>${s.payment ? `\n<p><a href="${HORIZON}${esc(s.payment)}/operations" target="_blank" rel="noopener noreferrer">See the payment itself</a>, raw data under asset_balance_changes.</p>` : ''}`;
 }
 
-const FIELD = { state: 'State', workHash: 'Fingerprint', committeeSize: 'Reviewers', threshold: 'Votes needed', approvals: 'Yes votes', rejections: 'No votes' };
-const value = (v) => (typeof v === 'string' && v.startsWith('0x') ? print(v) : v ?? 'none');
+const FIELD = { state: 'State', workHash: 'Fingerprint', committeeSize: 'Reviewers', threshold: 'Votes needed', approvals: 'Yes votes', rejections: 'No votes', amount: 'Money', buyer: 'Buyer', seller: 'Seller' };
+const value = ({ field }, v) => {
+  if (v == null) return 'none';
+  if (field === 'amount') return xlm(v);
+  if (field === 'buyer' || field === 'seller') return short(v);
+  return field === 'workHash' ? print(v) : v;
+};
 
 export function checkHtml(r) {
   const head = {
@@ -135,6 +149,6 @@ export function checkHtml(r) {
   }[r.verdict];
   const lines = [...r.problems, ...(r.error ? [`This browser could not read Stellar testnet (${r.error}). Testnet may be down, or the call was blocked.`] : [])];
   const table = r.rows.length === 0 ? '' : `<table><thead><tr><th scope="col">Value</th><th scope="col">Recorded</th><th scope="col">Testnet now</th></tr></thead>
-<tbody>${r.rows.map((x) => `<tr class="${x.ok ? 'ok' : 'bad'}"><th scope="row">${FIELD[x.field]}</th><td>${esc(value(x.recorded))}</td><td>${esc(value(x.live))} <b>${x.ok ? 'same' : 'different'}</b></td></tr>`).join('')}</tbody></table>`;
+<tbody>${r.rows.map((x) => `<tr class="${x.ok ? 'ok' : 'bad'}"><th scope="row">${FIELD[x.field]}</th><td>${esc(value(x, x.recorded))}</td><td>${esc(value(x, x.live))} <b>${x.ok ? 'same' : 'different'}</b></td></tr>`).join('')}</tbody></table>`;
   return `<div class="verdict ${r.verdict}"><h3>${head[0]}</h3><p>${head[1]}</p></div>${lines.map((l) => `<p class="problem">${esc(l)}</p>`).join('')}${table}`;
 }

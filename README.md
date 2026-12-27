@@ -107,7 +107,7 @@ replay same header -> 402 {"x402Version":2,"accepts":[...
 
 The seller's own two transactions for job 8 are `0db70db814adf3ce41e2f698da9aa46a472c9e4cdd17c2789eca31514af85b5b` and `c3fe46c936c5772307d85d7fbcc1fee37a0921b42ebb7b0d6197aa8d1617ac21`. The members' accept and vote transactions for jobs 7 and 8 are listed with the other hashes in `docs/serve-check.json`. Job 7 also completed through the same server, but my first client run for it started the members before the seller approved the committee, so a member `accept` failed with `CommitteeNotApproved` (#13) and that client stopped. A second client run finished it. The client script was a scratch file and is not in this repository.
 
-The explorer pages are a JavaScript app, so a plain request cannot confirm their content. On 27 December 2026 I opened every transaction and contract linked here and on the demo page in a browser, and each one showed its record. I link to steexp because stellar.expert refused my browser that day and showed "Transaction not found" for a transaction that Horizon returns. When it answers, the same ids are JSON at `https://api.stellar.expert/explorer/testnet/contract/<id>` and `/tx/<hash>`. The `wasm` field of the three contracts equals `kernelWasmHash`, `evaluatorWasmHash` and `routerWasmHash` in `docs/deployments.json`. An invalid id returns 400 and an unknown hash returns 404 there.
+The explorer pages are a JavaScript app, so a plain request cannot confirm their content. On 27 December 2026 I opened every transaction and contract linked here and on the demo page in a browser, and each one showed its record. steexp gives ledger 6360326 as the creation of the kernel, which is 21 December. That is not when I deployed it: job 2 was already opened on it on 15 December in ledger 6265476. I link to steexp because stellar.expert refused my browser that day and showed "Transaction not found" for a transaction that Horizon returns. When it answers, the same ids are JSON at `https://api.stellar.expert/explorer/testnet/contract/<id>` and `/tx/<hash>`. The `wasm` field of the three contracts equals `kernelWasmHash`, `evaluatorWasmHash` and `routerWasmHash` in `docs/deployments.json`. An invalid id returns 400 and an unknown hash returns 404 there.
 
 ## Evidence by criterion
 
@@ -242,7 +242,7 @@ The spec's own section 7 lists four limits.
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
-| Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold and vote counts. It also checks that the steps shown agree with the snapshot on the money, the fingerprint, the votes and the last transaction. It does not look up the linked transactions. It is read only and cannot open a job. |
+| Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold, vote counts, amount, buyer and seller. The last three are recorded in `docs/deployments.json`, not in the snapshot. It also checks `docs/steps.json` against its hash file, against the snapshot on the fingerprint, the votes and the last transaction, and against `docs/deployments.json` on the money. It does not look up the linked transactions. It is read only and cannot open a job. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
@@ -312,7 +312,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 126 |
+| Node | `npm test` | 130 |
 
 The Node suite covers the demo page's steps and its check, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -390,7 +390,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/member.mjs | 85 |
 | src/policy.mjs | 54 |
 | src/record-jobs.mjs | 180 |
-| src/record-steps.mjs | 63 |
+| src/record-steps.mjs | 65 |
 | src/rpc-check.mjs | 16 |
 | src/rpc.mjs | 79 |
 | src/seller.mjs | 136 |
@@ -407,18 +407,18 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/member.test.mjs | 94 |
-| test/page.test.mjs | 188 |
+| test/page.test.mjs | 248 |
 | test/record-jobs.test.mjs | 130 |
 | test/record-steps.test.mjs | 46 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 148 |
 | web/style.css | 80 |
-| web/page.mjs | 86 |
+| web/page.mjs | 88 |
 | web/sdk.mjs | 11 |
-| web/story.mjs | 140 |
+| web/story.mjs | 154 |
 | index.html | 66 |
-| total | 5106 |
+| total | 5184 |
 
 ## Future roadmap
 

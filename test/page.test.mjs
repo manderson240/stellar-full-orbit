@@ -14,6 +14,7 @@ const deployments = json('docs/deployments.json');
 const recorded = json('docs/snapshot/testnet.json');
 const pinned = read('docs/snapshot/testnet.json.keccak256').trim();
 const steps = json('docs/steps.json');
+const stepsPinned = read('docs/steps.json.keccak256').trim();
 const jobs = json('docs/jobs.json').jobs;
 const jobOf = (id) => recorded.jobs.find((j) => j.jobId === id);
 const stepsOf = (id) => steps.jobs.find((s) => s.jobId === id).steps;
@@ -21,10 +22,10 @@ const storyOf = (id) => buildStory({ deployments, job: jobOf(id), steps: stepsOf
 
 /** What testnet answers for a job when nothing changed. */
 const honest = (j) => ({
-  getJob: async () => ({ state: j.outcome === 'completed' ? 'Completed' : 'Rejected', workHash: j.workHash }),
+  getJob: async () => ({ client: deployments.buyer, provider: deployments.payTo, budget: deployments.amount, state: j.outcome === 'completed' ? 'Completed' : 'Rejected', workHash: j.workHash }),
   getConfig: async () => ({ committee: Array(j.committeeSize).fill('G'), threshold: j.threshold, approvals: j.approvals, rejections: j.rejections }),
 });
-const check = (over = {}) => runCheck({ snap: recorded, pinned, deployments, steps: stepsOf(over.jobId ?? '2'), jobId: '2', openReader: async () => honest(jobOf('2')), timeoutMs: 1000, ...over });
+const check = (over = {}) => runCheck({ snap: recorded, pinned, deployments, steps, stepsPinned, jobId: '2', openReader: async () => honest(jobOf('2')), timeoutMs: 1000, ...over });
 
 test('first screen: it says what the product does and offers exactly one button', () => {
   const intro = page.match(/<section id="intro"[\s\S]*?<\/section>/)[0];
@@ -84,7 +85,7 @@ test('check: it matches when testnet holds the recorded values, and the values a
   for (const jobId of ['2', '3']) {
     const r = await check({ jobId, openReader: async () => honest(jobOf(jobId)) });
     assert.equal(r.verdict, 'match');
-    assert.deepEqual(r.rows.map((x) => x.field), ['state', 'workHash', 'committeeSize', 'threshold', 'approvals', 'rejections']);
+    assert.deepEqual(r.rows.map((x) => x.field), ['state', 'workHash', 'committeeSize', 'threshold', 'approvals', 'rejections', 'amount', 'buyer', 'seller']);
     assert.match(checkHtml(r), /matches/i);
   }
 });
@@ -133,11 +134,70 @@ test('check: steps that disagree with the recorded job are a mismatch, and the h
     'the last transaction': (l) => { l.at(-1).tx = 'ab'.repeat(32); },
   };
   for (const [name, edit] of Object.entries(edits)) {
-    const list = structuredClone(stepsOf('2'));
-    edit(list);
-    const r = await check({ steps: list });
+    const forged = structuredClone(steps);
+    edit(forged.jobs.find((s) => s.jobId === '2').steps);
+    const r = await check({ steps: forged, stepsPinned: deliverableOf(forged) });
     assert.equal(r.verdict, 'mismatch', name);
     assert.equal(r.problems.length, 1, name);
+  }
+});
+
+test('check: any changed field of steps.json shows, even one the snapshot does not hold', async () => {
+  for (const edit of [(s) => { s.readOn = '2026-12-28'; }, (s) => { s.jobs[0].steps[0].tx = 'ab'.repeat(32); }, (s) => { s.jobs[0].steps[5].by = deployments.buyer; }]) {
+    const forged = structuredClone(steps);
+    edit(forged);
+    const r = await check({ steps: forged });
+    assert.equal(r.verdict, 'mismatch');
+    assert.match(r.problems.join(), /steps hash: .* a field was changed/);
+  }
+});
+
+test('check: an amount, buyer or seller rewritten in every file still differs from testnet', async () => {
+  const text = (v, from, to) => JSON.parse(JSON.stringify(v).replaceAll(from, to));
+  for (const [field, from, to] of [['amount', '"10000000"', '"90000000"'], ['buyer', deployments.buyer, deployments.admin], ['seller', deployments.payTo, deployments.admin]]) {
+    const forged = text(steps, from, to);
+    const r = await check({ steps: forged, stepsPinned: deliverableOf(forged), deployments: text(deployments, from, to) });
+    assert.deepEqual(r.problems, [], field);
+    assert.deepEqual(r.rows.filter((x) => !x.ok).map((x) => x.field), [field]);
+  }
+});
+
+test('the money steps link the payment record on Horizon', () => {
+  for (const id of ['2', '3']) {
+    const list = stepsOf(id);
+    const linked = storyOf(id).scenes.map((s, i) => sceneHtml(s, i, 5).match(/href="https:\/\/horizon-testnet\.stellar\.org\/transactions\/(\w+)\/operations"/)?.[1]);
+    assert.deepEqual(linked, [list[0].tx, undefined, undefined, undefined, list.at(-1).tx]);
+  }
+});
+
+test('page.mjs: a heading above the window is scrolled to, and a check can be pressed again after switching jobs', async () => {
+  const made = {};
+  let scrolled = 0;
+  let headingTop = 50;
+  const element = () => ({ dataset: {}, focus() {}, scrollIntoView() { scrolled += 1; }, getBoundingClientRect: () => ({ top: 10 }), querySelector: () => ({ focus() {}, getBoundingClientRect: () => ({ top: headingTop }) }) });
+  const real = globalThis.fetch;
+  globalThis.document = { getElementById: (id) => (made[id] ??= element()) };
+  // The kernel id is broken on purpose, so the check ends at once and never reaches the network.
+  globalThis.fetch = async (u) => new Response(u.pathname.endsWith('deployments.json') ? JSON.stringify({ ...deployments, jobs: 'none' }) : readFileSync(u));
+  try {
+    await import('../web/page.mjs');
+    made.start.onclick();
+    assert.equal(scrolled, 0);
+    headingTop = -5;
+    made.next.onclick();
+    assert.equal(scrolled, 1);
+    const first = made['run-check'].onclick();
+    assert.match(made.result.innerHTML, /Reading/);
+    made.other.onclick();
+    assert.equal(made.result.innerHTML, '');
+    const second = made['run-check'].onclick();
+    assert.match(made.result.innerHTML, /Reading/);
+    await Promise.all([first, second]);
+    assert.match(made.result.innerHTML, /verdict/);
+    assert.match(made['check-job'].textContent, /job 3/);
+  } finally {
+    globalThis.fetch = real;
+    delete globalThis.document;
   }
 });
 

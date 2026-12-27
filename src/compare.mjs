@@ -11,11 +11,11 @@ export function tally(n, threshold, approvals, rejections) {
 }
 
 /** A recorded snapshot must equal the hash written next to it, so an edit to any field shows without the network. */
-export function hashProblems(snap, pinned) {
+export function hashProblems(snap, pinned, what = 'snapshot') {
   if (snap.fixture) return [];
-  if (!pinned) return ['snapshot hash: no .keccak256 file next to this snapshot'];
+  if (!pinned) return [`${what} hash: no .keccak256 file next to this ${what}`];
   const got = deliverableOf(snap);
-  return got === pinned ? [] : [`snapshot hash: ${got} is not the recorded ${pinned}, so a field was changed`];
+  return got === pinned ? [] : [`${what} hash: ${got} is not the recorded ${pinned}, so a field was changed`];
 }
 
 /** Checks one snapshot object. Returns one row per job. A mismatch never throws, it is reported. */

@@ -11,6 +11,7 @@ let data;
 let story;
 let at = 0;
 let checking = false;
+let run = 0;
 
 function drawStage(scene) {
   const stage = $('stage');
@@ -35,10 +36,10 @@ function show(i) {
   if ([$('stage'), heading].some((el) => el.getBoundingClientRect().top < 0)) $('play').scrollIntoView();
 }
 
-const stepsOf = (jobId) => data.steps.jobs.find((j) => j.jobId === jobId).steps;
-
 function start(jobId) {
-  story = buildStory({ deployments: data.deployments, job: data.snap.jobs.find((j) => j.jobId === jobId), steps: stepsOf(jobId), readOn: data.steps.readOn });
+  story = buildStory({ deployments: data.deployments, job: data.snap.jobs.find((j) => j.jobId === jobId), steps: data.steps.jobs.find((j) => j.jobId === jobId).steps, readOn: data.steps.readOn });
+  run += 1; // an answer still on its way belongs to the job shown before
+  checking = false;
   $('intro').hidden = true;
   $('story').hidden = false;
   $('check').hidden = false;
@@ -58,22 +59,23 @@ function home() {
 async function check() {
   if (checking) return;
   checking = true;
-  const { jobId } = story;
+  const mine = ++run;
   $('result').innerHTML = '<p>Reading Stellar testnet…</p>';
   const result = await runCheck({
-    snap: data.snap, pinned: data.pinned, deployments: data.deployments, steps: stepsOf(jobId), jobId,
+    snap: data.snap, pinned: data.pinned, deployments: data.deployments, steps: data.steps, stepsPinned: data.stepsPinned, jobId: story.jobId,
     openReader: async () => (await import('../src/rpc.mjs')).createReader({ kernel: data.deployments.jobs, evaluator: data.deployments.evaluator }),
   });
+  if (mine !== run) return;
   checking = false;
-  if (story.jobId === jobId) $('result').innerHTML = checkHtml(result);
+  $('result').innerHTML = checkHtml(result);
 }
 
 try {
-  const [deployments, steps, snap, pinned] = await Promise.all([
+  const [deployments, steps, snap, pinned, stepsPinned] = await Promise.all([
     ...['deployments.json', 'steps.json', 'snapshot/testnet.json'].map((f) => get(f).then((r) => r.json())),
-    get('snapshot/testnet.json.keccak256').then((r) => r.text()),
+    ...['snapshot/testnet.json.keccak256', 'steps.json.keccak256'].map((f) => get(f).then((r) => r.text()).then((t) => t.trim())),
   ]);
-  data = { deployments, steps, snap, pinned: pinned.trim() };
+  data = { deployments, steps, snap, pinned, stepsPinned };
   $('start').onclick = () => start('2');
   $('next').onclick = () => show(at + 1);
   $('back').onclick = () => (at === 0 ? home() : show(at - 1));

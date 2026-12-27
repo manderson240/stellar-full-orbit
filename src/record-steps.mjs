@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Networks, TransactionBuilder, scValToNative } from '@stellar/stellar-sdk';
+import { deliverableOf } from './deliverable.mjs';
 import { toHex } from './keccak.mjs';
 
 // Lists every transaction of the paid job and the rejected job for the demo page. It reads public
@@ -59,5 +60,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   const out = { schema: 1, network: d.network, source: HORIZON, readOn: new Date().toISOString().slice(0, 10), jobs };
   writeFileSync(`${ROOT}/${OUT}`, JSON.stringify(out, null, 2) + '\n');
+  writeFileSync(`${ROOT}/${OUT}.keccak256`, deliverableOf(out) + '\n');
   console.log(`${OUT}: ${jobs.map((j) => `job ${j.jobId}, ${j.steps.length} transactions`).join('; ')}`);
 }
