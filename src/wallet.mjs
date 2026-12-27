@@ -25,6 +25,7 @@ const addr = (a) => new Address(a).toScVal();
 export function createWallet({ server, kernel, evaluator, router, sleep = pause, pollMs = 1000, retryMs = 3000, tries = 5 }) {
   const [buyer, seller, ...reviewers] = Array.from({ length: 5 }, () => Keypair.random());
   const byId = new Map([buyer, seller, ...reviewers].map((k) => [k.publicKey(), k]));
+  const unknown = new Map(); // by account: the last transaction whose answer never came
 
   /** The answer for one sent transaction, or null once the ledger clock says it can no longer land. */
   async function landed(txHash, maxTime) {
@@ -49,12 +50,26 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
    */
   async function send(who, operations, { contractCall = true } = {}) {
     let last;
+    const id = who.publicKey();
+    const wait = async (txHash, maxTime) => {
+      unknown.set(id, [txHash, maxTime]);
+      const got = await landed(txHash, maxTime); // throws while the answer is still unknown
+      unknown.delete(id);
+      return got;
+    };
+    const done = (txHash, got) => ({ txHash, out: got.returnValue ? scValToNative(got.returnValue) : null });
+    // Calling again after an unknown answer: that transaction may have landed, so look before sending another.
+    if (unknown.has(id)) {
+      const [txHash, maxTime] = unknown.get(id);
+      const got = await wait(txHash, maxTime);
+      if (got?.status === 'SUCCESS') return done(txHash, got);
+    }
     for (let i = 0; i < tries; i++) {
       if (i > 0) await sleep(retryMs);
       let tx;
       let maxTime;
       try {
-        const [account, ledger] = await Promise.all([server.getAccount(who.publicKey()), server.getLatestLedger()]);
+        const [account, ledger] = await Promise.all([server.getAccount(id), server.getLatestLedger()]);
         maxTime = Number(ledger.closeTime) + SECONDS; // the ledger's clock, because the visitor's may be wrong
         const draft = new TransactionBuilder(account, { fee: String(Number(BASE_FEE) * 100), networkPassphrase: PASSPHRASE, timebounds: { minTime: 0, maxTime } });
         for (const op of operations) draft.addOperation(op);
@@ -68,8 +83,8 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
       const txHash = toHex(tx.hash()).slice(2);
       const sent = await server.sendTransaction(tx).catch(() => null); // no answer: it may still have arrived, so look for it
       if (sent?.status === 'ERROR' || sent?.status === 'TRY_AGAIN_LATER') { last = `testnet answered ${sent.status}`; continue; }
-      const got = await landed(txHash, maxTime);
-      if (got?.status === 'SUCCESS') return { txHash, out: got.returnValue ? scValToNative(got.returnValue) : null };
+      const got = await wait(txHash, maxTime);
+      if (got?.status === 'SUCCESS') return done(txHash, got);
       last = got ? `transaction ${txHash} failed on chain` : `transaction ${txHash} was not included`;
     }
     throw new WalletError(`${last} (${tries} tries)`);
@@ -83,6 +98,9 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
     committee: reviewers.map((k) => k.publicKey()),
     /** Friendbot gives the buyer free testnet XLM, then the buyer opens the other accounts in one transaction. */
     async fund(startingBalance = '500') {
+      // Asked first, because the SDK reports a dead server as an account that was not found.
+      const up = () => server.getLatestLedger();
+      await up().catch(() => sleep(retryMs).then(up)).catch((e) => { throw new WalletError(`the testnet server did not answer: ${e.message}`); });
       // The SDK looks the funding up once, at once, so it can report a miss for money that did arrive. What counts is whether the buyer can pay.
       const refused = await server.fundAddress(buyer.publicKey()).then(() => null, (e) => e);
       const accounts = [seller, ...reviewers].map((k) => Operation.createAccount({ destination: k.publicKey(), startingBalance }));

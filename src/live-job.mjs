@@ -79,11 +79,14 @@ export async function castVote({ wallet, job, approve, say = () => {} }) {
 
 /** Triggers the payout or the refund, then reads from the chain how the job ended and what the fees were. */
 export async function settle({ wallet, reader, fetchTx, job, say = () => {}, sleep = pause }) {
-  const { txHash } = await wallet.finalize(job.jobId);
-  // The money has moved at this point, so the link is shown before anything else can go wrong.
-  const step = { label: job.votes.filter(Boolean).length >= THRESHOLD ? 'The seller is paid' : 'The buyer is refunded', txHash };
-  job.txs.push(step);
-  say(step);
+  if (!job.settledBy) { // a second call after a failed read only reads
+    job.settledBy = (await wallet.finalize(job.jobId)).txHash;
+    // The money has moved at this point, so the link is shown before anything else can go wrong.
+    const step = { label: job.votes.filter(Boolean).length >= THRESHOLD ? 'The seller is paid' : 'The buyer is refunded', txHash: job.settledBy };
+    job.txs.push(step);
+    say(step);
+  }
+  const txHash = job.settledBy;
   const end = await until(() => reader.getJob(job.jobId), (j) => j.state === 'Completed' || j.state === 'Rejected', `the money moved in transaction ${txHash}, but the end state`, sleep);
   const paid = end.state === 'Completed';
   // Fees are a detail at the end, so a slow Horizon leaves them out instead of failing the job.

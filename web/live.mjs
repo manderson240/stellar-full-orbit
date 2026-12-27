@@ -5,6 +5,9 @@ import { EXPLORER, esc, print, xlm } from './story.mjs';
 // it. page.mjs puts the view on the screen and passes `connect`, which loads the wallet and the readers.
 
 const FIELDS = [['successful', 'Did it succeed?'], ['ledger', 'Ledger'], ['operation_count', 'Operations'], ['fee_charged', 'Fee in stroops']];
+const STARTS = ['idle', 'done', 'failed', 'stuck'];
+const MOOD = { opening: 'busy', sending: 'busy', settling: 'busy', done: 'result', failed: 'trouble', stuck: 'trouble' };
+const STEPS = 7; // transactions before the first vote
 const said = (v) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v));
 
 /** @param {{connect:() => Promise<{wallet:object, reader:object, fetchTx:Function}>, paint:(state:object) => void}} o */
@@ -12,15 +15,37 @@ export function createLive({ connect, paint }) {
   let s = { phase: 'idle', txs: [] };
   let tools;
   let run = 0;
+  let again; // what Try again repeats
   const set = (over) => { s = { ...s, ...over }; paint(s); };
   // A step that lands after its job stopped belongs to that job, not to the one started since.
   const sayFor = (mine) => (step) => { if (mine === run) set({ txs: [...s.txs, step] }); };
-  const fail = (e) => set({ phase: 'failed', error: String(e?.message ?? e).split('\n')[0].slice(0, 240) });
+  const short = (e) => String(e?.message ?? e).split('\n')[0].slice(0, 240);
+
+  async function pay() {
+    set({ phase: 'settling' });
+    try {
+      set({ end: await settle({ ...tools, job: s.job, say: sayFor(run) }), phase: 'done' });
+    } catch (e) {
+      again = pay;
+      set({ phase: 'stuck', error: s.job.settledBy ? `${short(e)}. Try again to read how it ended.` : `Moving the money is not confirmed: ${short(e)}. Trying again never pays twice.` });
+    }
+  }
+  async function cast(approve) {
+    set({ phase: 'sending' });
+    let state;
+    try {
+      state = await castVote({ ...tools, job: s.job, approve, say: sayFor(run) });
+    } catch (e) {
+      again = () => cast(approve); // the same vote, because the first one may have landed after all
+      return set({ phase: 'stuck', error: `The vote is not confirmed: ${short(e)}. The money is still in the contract.` });
+    }
+    return state === 'pending' ? set({ phase: 'voting' }) : pay();
+  }
 
   return {
     /** Every start makes new accounts, so a job that stopped half way never blocks the next one. */
     async start(honest) {
-      if (!['idle', 'done', 'failed'].includes(s.phase)) return;
+      if (!STARTS.includes(s.phase)) return;
       set({ phase: 'opening', txs: [], job: null, end: null, error: null });
       run += 1;
       try {
@@ -30,16 +55,13 @@ export function createLive({ connect, paint }) {
       }
       try {
         set({ job: await openJob({ ...tools, honest, say: sayFor(run) }), phase: 'voting' });
-      } catch (e) { fail(e); }
+      } catch (e) { set({ phase: 'failed', error: short(e) }); }
     },
     async vote(approve) {
-      if (s.phase !== 'voting') return; // a second press while the first vote is on its way
-      set({ phase: 'sending' });
-      try {
-        if (await castVote({ ...tools, job: s.job, approve, say: sayFor(run) }) === 'pending') return set({ phase: 'voting' });
-        set({ phase: 'settling' });
-        set({ end: await settle({ ...tools, job: s.job, say: sayFor(run) }), phase: 'done' });
-      } catch (e) { fail(e); }
+      if (s.phase === 'voting') await cast(approve); // not on a second press while the first vote is on its way
+    },
+    async retry() {
+      if (s.phase === 'stuck') await again();
     },
   };
 }
@@ -49,16 +71,19 @@ export function liveView({ phase, txs, job, end, error, reload }) {
   const seat = job ? job.votes.length + 1 : 0;
   const now = {
     idle: '',
-    opening: 'Opening your job on Stellar testnet. Each step shows below as it lands.',
+    opening: `Opening your job on Stellar testnet, step ${Math.min(txs.length + 1, STEPS)} of ${STEPS}. It takes about half a minute.`,
     voting: `Job ${job?.jobId} is live and ${xlm(job?.budget ?? 0)} is in escrow. It is your turn.`,
     sending: 'Sending the vote…',
     settling: 'The vote is decided. Moving the money…',
     done: end?.paid ? `Job ${job?.jobId}: the seller got ${xlm(end.budget)}.` : `Job ${job?.jobId}: the buyer got ${xlm(end?.budget ?? 0)} back.`,
     failed: reload ? error : `This job stopped: ${error}. You can start a new one, and the recorded job above still works.`,
+    stuck: error,
   }[phase];
   return {
     now,
-    canStart: ['idle', 'done', 'failed'].includes(phase) && !reload,
+    mood: MOOD[phase] ?? '',
+    canStart: STARTS.includes(phase) && !reload,
+    canRetry: phase === 'stuck',
     canVote: phase === 'voting',
     ask: phase === 'voting' ? `Reviewer ${seat} of 3: should the seller be paid?` : '',
     txs: txs.map((t) => `<li><a href="${EXPLORER}${esc(t.txHash)}" target="_blank" rel="noopener noreferrer">${esc(t.label)}<span>${esc(print(t.txHash))}</span></a></li>`).join(''),
@@ -76,19 +101,23 @@ function workHtml(job) {
 <p>${job.workHash === job.redone ? 'The fingerprints match.' : 'The fingerprints differ, so the seller’s answer is not what the work gives.'} The contract counts votes. It can’t see this table, so you decide.</p>`;
 }
 
-const endHtml = (end) => `<p>${end.fees ? `The contract calls cost ${xlm(end.fees)} in network fees, paid in test money. ` : ''}The keys were only in this tab and nobody can use these accounts once you close it.</p>`;
+const endHtml = (end) => `<p><a href="${EXPLORER}${esc(end.txHash)}" target="_blank" rel="noopener noreferrer">See the ${end.paid ? 'payout' : 'refund'} on the explorer</a></p>
+<p>${end.fees ? `The contract calls cost ${xlm(end.fees)} in network fees, paid in test money. ` : ''}The keys were only in this tab and nobody can use these accounts once you close it.</p>`;
 
 /** Connects the section's elements to the job. `$` finds an element by id. */
 export function mountLive({ $, connect }) {
   const drawn = {};
+  const top = (id) => $(id).getBoundingClientRect().top;
   const paint = (state) => {
     const v = liveView(state);
     // A pressed button is about to disappear, so keyboard focus moves to the line that says what happens next.
-    const pressed = !($('live-start').hidden && $('live-votes').hidden) && !v.canStart && !v.canVote;
+    const pressed = !['live-start', 'live-votes', 'live-retry'].every((id) => $(id).hidden) && v.mood === 'busy';
     if (pressed) $('live-now').focus({ preventScroll: true });
-    $('live-now').textContent = v.now;
+    if ($('live-now').textContent !== v.now) $('live-now').textContent = v.now;
+    $('live-now').className = v.mood;
     $('live-start').hidden = !v.canStart;
     $('live-votes').hidden = !v.canVote;
+    $('live-retry').hidden = !v.canRetry;
     $('live-ask').textContent = v.ask;
     for (const part of ['txs', 'work', 'end']) {
       const had = drawn[part] ?? '';
@@ -98,11 +127,15 @@ export function mountLive({ $, connect }) {
       else $(`live-${part}`).innerHTML = v[part];
       drawn[part] = v[part];
     }
+    if (pressed) $('live-now').scrollIntoView({ block: 'nearest' });
+    // The table appears above the line someone is reading. If it landed above the screen, go to its top.
+    if (v.canVote && state.job.votes.length === 0 && top('live-work') < 0 && top('live-now') > 0) $('live-work').scrollIntoView();
   };
   const live = createLive({ connect, paint });
   $('live-honest').onclick = () => live.start(true);
   $('live-wrong').onclick = () => live.start(false);
   $('live-yes').onclick = () => live.vote(true);
   $('live-no').onclick = () => live.vote(false);
+  $('live-again').onclick = () => live.retry();
   for (const id of ['live-honest', 'live-wrong']) $(id).disabled = false;
 }

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createLive, liveView, mountLive } from '../web/live.mjs';
 import { FakeChain, fixtureTxs, acct } from './helpers.mjs';
 
@@ -33,6 +34,7 @@ test('an honest job on the page: matching table, two yes votes, the seller is pa
   await live.vote(true);
   assert.match(last().now, /the seller got 100 XLM/);
   assert.match(last().end, /network fees, paid in test money/);
+  assert.match(last().end, /<a href="[^"]+\/tx\/\d{64}"[^>]*>See the payout on the explorer<\/a>/);
   assert.ok(last().canStart && !last().canVote);
   assert.equal(last().txs.match(/<li>/g).length, 10);
   assert.deepEqual([...new Set(seen.map((v) => v.phase))], ['opening', 'voting', 'sending', 'settling', 'done']);
@@ -68,12 +70,77 @@ test('when testnet refuses, the page says so and offers a new start', async () =
   assert.equal(sdk.last().phase, 'failed');
   assert.match(sdk.last().now, /could not load its Stellar code .* Reload/);
   assert.equal(sdk.last().canStart, false);
-  const vote = setUp({ over: { vote: async () => { throw new Error('late'); } } });
-  await vote.live.start(true);
-  await vote.live.vote(true);
-  assert.equal(vote.last().phase, 'failed');
-  await vote.live.start(true);
-  assert.equal(vote.last().phase, 'voting');
+  assert.equal(faucet.last().canRetry, false);
+});
+
+test('a vote that fails can be tried again on the same job, and is counted once', async () => {
+  const { live, chain, tools, last } = setUp();
+  await live.start(true);
+  const real = tools.wallet.vote;
+  tools.wallet.vote = async () => { throw new Error('no route'); };
+  await live.vote(true);
+  assert.equal(last().phase, 'stuck');
+  assert.match(last().now, /The vote is not confirmed: no route\. The money is still in the contract/);
+  assert.ok(last().canRetry && last().canStart && !last().canVote);
+  await live.vote(true); // the vote buttons are gone, so this does nothing
+  assert.equal(last().phase, 'stuck');
+  tools.wallet.vote = real;
+  await Promise.all([live.retry(), live.retry()]);
+  assert.equal(chain.votes.length, 1);
+  assert.match(last().ask, /Reviewer 2 of 3/);
+  await live.vote(true);
+  assert.match(last().now, /the seller got 100 XLM/);
+  assert.equal(chain.log.filter((l) => l === 'open').length, 1);
+  await live.retry(); // nothing left to repeat
+  assert.equal(last().phase, 'done');
+});
+
+test('a payout that fails is tried again without a new vote, and a payout that landed is not sent twice', async () => {
+  const { live, chain, tools, last } = setUp();
+  await live.start(true);
+  const { finalize } = tools.wallet;
+  const { getJob } = chain;
+  let sent = 0;
+  tools.wallet.finalize = async () => { throw new Error('busy'); };
+  await live.vote(true);
+  await live.vote(true);
+  assert.match(last().now, /Moving the money is not confirmed: busy/);
+  tools.wallet.finalize = (id) => { sent += 1; chain.getJob = async () => { throw new Error('down'); }; return finalize(id); };
+  await live.retry();
+  assert.match(last().now, /end state could not be read/);
+  chain.getJob = getJob;
+  await live.retry();
+  assert.match(last().now, /the seller got 100 XLM/);
+  assert.deepEqual([sent, chain.votes.length, last().txs.match(/<li>/g).length], [1, 2, 10]);
+});
+
+test('leaving a stuck job for a new one works', async () => {
+  const { live, tools, last } = setUp();
+  await live.start(true);
+  const real = tools.wallet.vote;
+  tools.wallet.vote = async () => { throw new Error('late'); };
+  await live.vote(true);
+  tools.wallet.vote = real;
+  await live.start(true);
+  assert.equal(last().phase, 'voting');
+  assert.equal(last().canRetry, false);
+});
+
+test('while it opens, the status line counts the steps, and only waiting shows as busy', async () => {
+  const { live, seen } = setUp();
+  await live.start(true);
+  const opening = seen.filter((v) => v.phase === 'opening').map((v) => v.now.match(/step (\d) of 7/)?.[1]);
+  assert.deepEqual([...new Set(opening)], ['1', '2', '3', '4', '5', '6', '7']);
+  await live.vote(true);
+  await live.vote(true);
+  assert.deepEqual([...new Set(seen.map((v) => `${v.phase} ${v.mood}`))], ['opening busy', 'voting ', 'sending busy', 'settling busy', 'done result']);
+});
+
+test('the result and the errors are placed where the vote buttons were: after the table, before the start buttons', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const at = ['live-work', 'live-now', 'live-end', 'live-votes', 'live-retry', 'live-start', 'live-txs'].map((id) => page.indexOf(`id="${id}"`));
+  assert.ok(at.every((x) => x > 0));
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
 });
 
 test('a step of a stopped job that lands late is not listed under the next job', async () => {
@@ -103,7 +170,7 @@ test('the buttons: start is enabled, vote buttons appear in turn, Yes pays and N
     let rebuilt = 0;
     const el = (id) => {
       let html = '';
-      return { hidden: id === 'live-votes', disabled: true, focus() { focused += 1; }, insertAdjacentHTML(_w, h) { html += h; }, get innerHTML() { return html; }, set innerHTML(v) { if (id === 'live-txs' && html) rebuilt += 1; html = v; } };
+      return { hidden: ['live-votes', 'live-retry'].includes(id), textContent: '', scrollIntoView() {}, getBoundingClientRect: () => ({ top: 9 }), disabled: true, focus() { focused += 1; }, insertAdjacentHTML(_w, h) { html += h; }, get innerHTML() { return html; }, set innerHTML(v) { if (id === 'live-txs' && html) rebuilt += 1; html = v; } };
     };
     const $ = (id) => (made[id] ??= el(id));
     mountLive({ $, connect: async () => tools });

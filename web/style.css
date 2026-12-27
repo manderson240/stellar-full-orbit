@@ -59,6 +59,11 @@ dd { margin: 0; font-weight: 650; text-align: right; font-variant-numeric: tabul
 #live { scroll-margin-top: 1rem; }
 #live-now { font-weight: 650; }
 #live-now:focus { outline: none; }
+#live-now.busy::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .5em; border-radius: 50%; background: var(--soft); animation: wait 1.2s ease-in-out infinite alternate; }
+#live-now.result, #live-now.trouble { padding: .9rem 1.1rem; border-radius: .7rem; color: #fff; background: var(--ink); overflow-wrap: anywhere; }
+#live-now.result { font-size: 1.25rem; }
+#live-now.trouble { background: var(--no); }
+@keyframes wait { to { opacity: .2; } }
 .below { margin-top: 2.2rem; padding-top: 1.5rem; border-top: 3px solid var(--ink); }
 .below h2 { font-size: 1.45rem; }
 .verdict { margin: 1.2rem 0 .8rem; padding: .9rem 1.1rem; border-radius: .7rem; color: #fff; background: var(--soft); }
@@ -81,4 +86,4 @@ code { font-size: .92em; overflow-wrap: anywhere; }
   .panel { padding-top: .5rem; min-height: 36rem; }
   .moves { position: static; }
 }
-@media (prefers-reduced-motion: reduce) { .coin { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .coin { transition: none; } #live-now.busy::before { animation: none; } }

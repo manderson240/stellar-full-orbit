@@ -129,6 +129,32 @@ test('a node that never moves on is given up, instead of being asked for ever', 
   assert.equal(s.sent.length, 1);
 });
 
+test('calling again after an unknown answer finds the first transaction instead of sending a second', async () => {
+  const s = fakeServer({ answers: Array(30).fill('silent') });
+  const w = walletOn(s);
+  const m = w.committee[0];
+  await assert.rejects(w.vote('9', m, true, H('55'), H('55')), /is unknown/);
+  const first = toHex(s.sent[0].hash()).slice(2);
+  assert.equal((await w.vote('9', m, true, H('55'), H('55'))).txHash, first);
+  assert.equal(s.sent.length, 1);
+  await w.finalize('9'); // another account is not held up by it
+  assert.equal(s.sent.length, 2);
+  const gone = fakeServer({ answers: [...Array(30).fill('silent'), 'late', 'SUCCESS'] });
+  const v = walletOn(gone);
+  await assert.rejects(v.finalize('9'), /is unknown/);
+  await v.finalize('9');
+  assert.equal(gone.sent.length, 2); // the first ran out of time, so it can never land
+});
+
+test('a testnet server that does not answer is named, and the faucet is not asked', async () => {
+  const s = Object.assign(fakeServer(), { getLatestLedger: async () => { throw new Error('Failed to fetch'); } });
+  await assert.rejects(walletOn(s).fund(), /testnet server did not answer/);
+  assert.deepEqual(s.funded, []);
+  let asked = 0;
+  const blink = Object.assign(fakeServer({ returns: null }), { getLatestLedger: async () => { if (asked++ === 0) throw new Error('blink'); return { closeTime: String(LEDGER) }; } });
+  assert.match((await walletOn(blink).fund()).txHash, /^[0-9a-f]{64}$/);
+});
+
 test('the faucet: a miss for money that arrived is fine, no money is said plainly, another fault keeps its own name', async () => {
   const miss = async () => { throw new Error('transaction status NOT_FOUND'); };
   const arrived = Object.assign(fakeServer({ returns: null }), { fundAddress: miss });
