@@ -57,6 +57,7 @@ dd { margin: 0; font-weight: 650; text-align: right; font-variant-numeric: tabul
 
 .choices { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1rem 0; }
 #live { scroll-margin-top: 1rem; }
+#live-stage { margin: 1.2rem 0; max-width: 26rem; }
 #live-now { font-weight: 650; }
 #live-now:focus { outline: none; }
 #live-now.busy::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .5em; border-radius: 50%; background: var(--soft); animation: wait 1.2s ease-in-out infinite alternate; }
@@ -83,6 +84,7 @@ code { font-size: .92em; overflow-wrap: anywhere; }
   .play { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: start; margin-top: 1.5rem; }
   .stage { position: sticky; top: 1.5rem; padding: 2.5rem 0; }
   .stage svg { max-height: none; }
+  #live-stage { position: static; padding: 1rem 0; }
   .panel { padding-top: .5rem; min-height: 36rem; }
   .moves { position: static; }
 }

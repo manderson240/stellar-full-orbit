@@ -30,7 +30,7 @@ A committee of 3 to 7 members decides on chain whether a Soroban job gets paid, 
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) on Soroban, using the [Stellar developer docs](https://developers.stellar.org) toolchain (stellar CLI 30.0.1, soroban-sdk 30.0.0).
 
-Status on 2026-12-23: the contracts are deployed on Stellar testnet, five jobs are recorded and still match the chain, and the seller ran against them through `npm run serve` on 2026-12-21. See Live on testnet.
+Status on 2026-12-27: the contracts are deployed on Stellar testnet, jobs 2 to 6 are recorded and still match the chain, the demo page opens new jobs on the same contracts, and the seller ran against them through `npm run serve` on 2026-12-21. See Live on testnet.
 
 ![Architecture](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png)
 
@@ -129,11 +129,11 @@ npm run verify
 npm run terms
 ```
 
-`npm run verify` reads `docs/` and the public testnet RPC. `npm run terms` reads only `docs/deployments.json`. Last read of live state: 2026-12-23, from a fresh clone. `npm run verify` exited 0. On 2026-12-27 every transaction hash in this README, in `docs/jobs.json`, `docs/serve-check.json` and `docs/live-runs.json` answered on `https://horizon-testnet.stellar.org` as successful, with a time after 2026-12-14 16:00Z.
+`npm run verify` reads `docs/` and the public testnet RPC. `npm run terms` reads only `docs/deployments.json`. Last read of live state: 2026-12-27, from a fresh clone. `npm run verify` exited 0. On 2026-12-27 every transaction hash in this README, in `docs/jobs.json`, `docs/serve-check.json` and `docs/live-runs.json` answered on `https://horizon-testnet.stellar.org` as successful, with a time after 2026-12-14 16:00Z.
 
 ## Quickstart
 
-Run the commands in How to run below. `npm test` is the one that matters first. Real output, no key. `check-vectors` is from 2026-12-15 and `verify` from 2026-12-23:
+Run the commands in How to run below. `npm test` is the one that matters first. Real output, no key. `check-vectors` is from 2026-12-15 and `verify` from 2026-12-27:
 
 ```
 $ npm run check-vectors
@@ -232,7 +232,7 @@ The spec's own section 7 lists four limits.
 | Several transactions and gas for the client | `router.open` covers four kernel and evaluator calls under one buyer signature | In-env test `one_signature_covers_the_whole_open`. On testnet, job 2 opened in one transaction (`a158f729`, 1 operation, fee 13849402 stroops) |
 | Terms do not carry `asset` | `extra.asset` is the token contract id and the buyer checks it against `kernel.get_token()` | Buyer test `asset pin: extra.asset must equal kernel.get_token()` |
 | Committee acceptance is a transaction of its own | Unchanged here: `approve_committee` and each `accept` are separate calls. Folding the provider's approval into `router.open` is untested | none yet |
-| Settlement takes the vote window | Unchanged in principle. Job 2 settled 55 seconds after its open transaction because approvals reached the threshold. A job that nobody decides waits for the window | Job 2's open and settle transactions in Live on testnet, ledgers 6265476 and 6265487 on Horizon |
+| Settlement takes the vote window | Unchanged in principle. Job 2 settled 55 seconds after its open transaction because approvals reached the threshold. A job with some votes and no decision waits for the window, which starts at the first vote. A job with no votes waits for expiry | Job 2's open and settle transactions in Live on testnet, ledgers 6265476 and 6265487 on Horizon |
 
 ## Real vs mock
 
@@ -245,9 +245,9 @@ The spec's own section 7 lists four limits.
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
 | Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold, vote counts, amount, buyer and seller. The last three are recorded in `docs/deployments.json`, not in the snapshot. It also checks `docs/steps.json` against its hash file, which is not a signature either, against the snapshot on the fingerprint, the votes and the last transaction, and against `docs/deployments.json` on the money. It does not look up the linked transactions. These two parts are read only. |
-| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. If a vote or the payout gets no answer for about 45 seconds, the page offers Try again. That repeats it on the same job, after looking for the first transaction so it is never sent twice. On 27 December 2026 I recorded five jobs with it. [Job 9](https://testnet.steexp.com/tx/53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3) paid the seller and [job 10](https://testnet.steexp.com/tx/a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039) refunded the buyer, both from `npm run try`. [Job 11](https://testnet.steexp.com/tx/fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771) ran from the page on a laptop, with one no and two yes votes, and paid the seller. [Job 12](https://testnet.steexp.com/tx/5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d) also ran from the page and refunded the buyer. [Job 15](https://testnet.steexp.com/tx/271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a) did the same, and the demo video shows it. Every transaction of those five is in `docs/live-runs.json`. The other jobs I opened from number 13 on are test runs made while checking the page. In job 19 I blocked an answer on purpose and left the job unfinished. The fee shown at the end counts the contract calls and leaves out the faucet and account setup. |
+| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. If a step fails or its transaction gets no answer for about 45 seconds, the page offers Try again. That carries on with the same job, after looking for the first transaction so it is never sent twice. A server that already hangs before a transaction is sent can take longer. On 27 December 2026 I recorded five live jobs with it, numbers 9 to 12 and 15. They are not the five jobs that `verify` checks, which are numbers 2 to 6. [Job 9](https://testnet.steexp.com/tx/53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3) paid the seller and [job 10](https://testnet.steexp.com/tx/a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039) refunded the buyer, both from `npm run try`. [Job 11](https://testnet.steexp.com/tx/fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771) ran from the page in a desktop browser, with one no and two yes votes, and paid the seller. [Job 12](https://testnet.steexp.com/tx/5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d) also ran from the page and refunded the buyer. [Job 15](https://testnet.steexp.com/tx/271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a) did the same, and the demo video shows it. Every transaction of those five is in `docs/live-runs.json`. The other jobs I opened from number 13 on are test runs made while checking the page. In job 19 I blocked an answer on purpose and left the job unfinished. The fee shown at the end counts the contract calls and leaves out the faucet and account setup. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
-| Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
+| Committee in the five recorded jobs, 2 to 6 | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
 ## Prior art
 
@@ -389,7 +389,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/horizon.mjs | 10 |
 | src/jcs.mjs | 22 |
 | src/keccak.mjs | 90 |
-| src/live-job.mjs | 96 |
+| src/live-job.mjs | 102 |
 | src/loc.mjs | 25 |
 | src/member.mjs | 85 |
 | src/policy.mjs | 54 |
@@ -403,7 +403,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/terms.mjs | 90 |
 | src/try.mjs | 79 |
 | src/verify.mjs | 83 |
-| src/wallet.mjs | 125 |
+| src/wallet.mjs | 127 |
 | test/adapters.test.mjs | 252 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
@@ -413,7 +413,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/live-job.test.mjs | 128 |
-| test/live-page.test.mjs | 206 |
+| test/live-page.test.mjs | 266 |
 | test/member.test.mjs | 94 |
 | test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
@@ -421,14 +421,14 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 155 |
-| test/wallet.test.mjs | 186 |
-| web/style.css | 89 |
-| web/live.mjs | 142 |
-| web/page.mjs | 99 |
+| test/wallet.test.mjs | 194 |
+| web/style.css | 91 |
+| web/live.mjs | 166 |
+| web/page.mjs | 110 |
 | web/sdk.mjs | 11 |
 | web/story.mjs | 157 |
-| index.html | 79 |
-| total | 6221 |
+| index.html | 80 |
+| total | 6335 |
 
 ## Future roadmap
 

@@ -33,29 +33,35 @@ async function until(read, good, what, sleep, tries = 20) {
  * Makes the accounts, opens the job, lets the reviewers join and hands in the answer.
  * The work is a summary of the transaction that made this job's own accounts, so it never existed before.
  * With honest false the seller changes the fee in its answer. `say` gets each transaction as it lands.
+ * Calling it again with the same `steps` map carries on: a step that worked, or is still on its way, is not sent again.
  */
-export async function openJob({ wallet, reader, fetchTx, honest, say = () => {}, sleep = pause }) {
-  const txs = [];
-  const did = (label, { txHash }) => { txs.push({ label, txHash }); say({ label, txHash }); };
+export async function openJob({ wallet, reader, fetchTx, honest, steps = new Map(), say = () => {}, sleep = pause }) {
+  if (!steps.has('txs')) steps.set('txs', []);
+  const txs = steps.get('txs');
+  const once = (label, act) => {
+    if (!steps.has(label)) {
+      const doing = act().then((r) => { const step = { label, txHash: r.txHash }; txs.push(step); say(step); return r; });
+      steps.set(label, doing);
+      doing.catch(() => steps.delete(label));
+    }
+    return steps.get(label);
+  };
 
-  const made = await wallet.fund();
-  did('Accounts made and filled', made);
+  const made = await once('Accounts made and filled', () => wallet.fund());
   const spec = specBytes({ policy: POLICY, network: NETWORK, tx_hash: made.txHash, source: SOURCE_ALLOWLIST[0] });
   const specHash = toHex(keccak256(spec));
-  const job = await wallet.open({
+  const { jobId } = await once('Buyer opens the job and locks the money', async () => wallet.open({
     client: wallet.buyer, provider: wallet.seller, budget: PRICE, expiresAt: (await until(() => reader.now(), Boolean, 'the ledger time', sleep)) + EXPIRES_IN,
     taskHash: keccakHex(`task:${made.txHash}`), specUri: `${SOURCE_ALLOWLIST[0]}/transactions/${made.txHash}`,
     spec, specHash, committee: wallet.committee, threshold: THRESHOLD, voteWindow: VOTE_WINDOW,
-  });
-  const { jobId } = job;
-  did('Buyer opens the job and locks the money', job);
-  did('Seller approves the reviewers', await wallet.approveCommittee(jobId));
-  await Promise.all(wallet.committee.map(async (m, i) => did(`Reviewer ${i + 1} joins`, await wallet.accept(jobId, m))));
+  }));
+  await once('Seller approves the reviewers', () => wallet.approveCommittee(jobId));
+  await Promise.all(wallet.committee.map((m, i) => once(`Reviewer ${i + 1} joins`, () => wallet.accept(jobId, m))));
 
   const readTx = (s) => until(() => fetchTx(s.source, s.tx_hash), Boolean, 'the transaction to summarise', sleep);
   const truth = explainTx(parseSpec(spec), specHash, await readTx(parseSpec(spec)));
   const answer = honest ? truth : { ...truth, fee_charged: '1' };
-  did('Seller hands in the answer', await wallet.submit(jobId, deliverableOf(answer)));
+  await once('Seller hands in the answer', () => wallet.submit(jobId, deliverableOf(answer)));
 
   // From here on it is the reviewers' side: the request and the seller's fingerprint are read back from the chain.
   const held = await until(() => reader.getJob(jobId), (j) => j.state === 'Submitted', `job ${jobId}`, sleep);

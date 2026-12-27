@@ -14,12 +14,22 @@ let at = 0;
 let checking = false;
 let run = 0;
 
-function drawStage(scene) {
-  const stage = $('stage');
+function drawStage(scene, stage = $('stage')) {
   stage.dataset.coin = scene.coin;
-  scene.seats.forEach((s, i) => { $(`seat${i}`).dataset.is = s; });
+  scene.seats.forEach((s, i) => { stage.querySelectorAll('.seat')[i].dataset.is = s; });
   const seats = scene.seats.map((s, i) => `reviewer ${i + 1} ${{ empty: 'not in', joined: 'joined', yes: 'voted yes', no: 'voted no' }[s]}`);
-  $('stage-title').textContent = `The money is with the ${scene.coin === 'escrow' ? 'escrow contract' : scene.coin}. ${seats.join(', ')}.`;
+  stage.querySelector('title').textContent = `The money is with the ${scene.coin === 'escrow' ? 'escrow contract' : scene.coin}. ${seats.join(', ')}.`;
+}
+
+/** The visitor's own job gets a copy of the picture, with its own amount. */
+function liveStage() {
+  const svg = $('stage').querySelector('svg').cloneNode(true);
+  for (const el of svg.querySelectorAll('[id]')) el.removeAttribute('id');
+  svg.querySelector('title').id = 'live-stage-title';
+  svg.setAttribute('aria-labelledby', 'live-stage-title');
+  svg.querySelector('.coin circle').setAttribute('r', '24');
+  svg.querySelector('.coin text').textContent = '100 XLM';
+  $('live-stage').replaceChildren(svg);
 }
 
 function show(i) {
@@ -91,7 +101,8 @@ try {
   $('back').onclick = () => (at === 0 ? home() : show(at - 1));
   $('other').onclick = () => start(story.paid ? '3' : '2');
   $('run-check').onclick = check;
-  mountLive({ $, connect });
+  liveStage();
+  mountLive({ $, connect, draw: (scene) => drawStage(scene, $('live-stage')) });
   $('start').disabled = false;
 } catch (e) {
   $('load-error').hidden = false;

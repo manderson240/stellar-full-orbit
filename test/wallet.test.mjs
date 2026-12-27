@@ -166,6 +166,14 @@ test('a server that hangs is given up after about 45 seconds without an answer, 
   assert.ok(t > 45000);
 });
 
+test('time in a paused tab does not count as silence', async () => {
+  let ms = 0;
+  let asked = 0;
+  const s = Object.assign(fakeServer(), { getTransaction: async () => { if (++asked > 1) return { status: 'SUCCESS' }; ms += 600_000; throw new Error('Failed to fetch'); } });
+  assert.match((await walletOn(s, { sleep: async (t) => { ms += t; }, clock: () => ms }).finalize('9')).txHash, /^[0-9a-f]{64}$/);
+  assert.deepEqual([asked, s.sent.length], [2, 1]);
+});
+
 test('a testnet server that does not answer is named, and the faucet is not asked', async () => {
   const s = Object.assign(fakeServer(), { getLatestLedger: async () => { throw new Error('Failed to fetch'); } });
   await assert.rejects(walletOn(s).fund(), /testnet server did not answer/);

@@ -182,7 +182,7 @@ test('page.mjs: a heading above the window is scrolled to, and a check can be pr
   const made = {};
   let scrolled = 0;
   let headingTop = 50;
-  const element = () => ({ dataset: {}, focus() {}, scrollIntoView() { scrolled += 1; }, getBoundingClientRect: () => ({ top: 10 }), querySelector: () => ({ focus() {}, getBoundingClientRect: () => ({ top: headingTop }) }) });
+  const element = () => ({ dataset: {}, focus() {}, scrollIntoView() { scrolled += 1; }, getBoundingClientRect: () => ({ top: 10 }), querySelectorAll: () => [0, 1, 2].map(() => ({ dataset: {} })), replaceChildren() {}, setAttribute() {}, removeAttribute() {}, cloneNode: element, querySelector: () => ({ ...element(), getBoundingClientRect: () => ({ top: headingTop }) }) });
   const real = globalThis.fetch;
   const shown = [];
   made.result = { ...element(), set innerHTML(v) { shown.push(v); }, get innerHTML() { return shown.at(-1); } };

@@ -21,6 +21,15 @@ export function createLive({ connect, paint }) {
   const sayFor = (mine) => (step) => { if (mine === run) set({ txs: [...s.txs, step] }); };
   const short = (e) => String(e?.message ?? e).split('\n')[0].slice(0, 240);
 
+  async function open(honest, steps) {
+    set({ phase: 'opening' });
+    try {
+      set({ job: await openJob({ ...tools, honest, steps, say: sayFor(run) }), phase: 'voting' });
+    } catch (e) {
+      again = () => open(honest, steps);
+      set({ phase: 'stuck', error: `This job is not open yet: ${short(e)}. Try again carries on from the last step that worked.` });
+    }
+  }
   async function pay() {
     set({ phase: 'settling' });
     try {
@@ -53,9 +62,7 @@ export function createLive({ connect, paint }) {
       } catch (e) {
         return set({ phase: 'failed', reload: true, error: `This page could not load its Stellar code (${e?.message ?? e}). Reload the page to try again.` });
       }
-      try {
-        set({ job: await openJob({ ...tools, honest, say: sayFor(run) }), phase: 'voting' });
-      } catch (e) { set({ phase: 'failed', error: short(e) }); }
+      await open(honest, new Map());
     },
     async vote(approve) {
       if (s.phase === 'voting') await cast(approve); // not on a second press while the first vote is on its way
@@ -64,6 +71,18 @@ export function createLive({ connect, paint }) {
       if (s.phase === 'stuck') await again();
     },
   };
+}
+
+/** Where the money is and what each reviewer did, for the picture. Null while there is no job to show. */
+export function liveScene({ phase, txs, job, end, reload }) {
+  if (phase === 'idle' || reload) return null;
+  const has = (label) => txs.some((t) => t.label === label);
+  const coin = end ? (end.paid ? 'seller' : 'buyer') : has('Buyer opens the job and locks the money') ? 'escrow' : 'buyer';
+  const seats = [0, 1, 2].map((i) => {
+    const vote = job?.votes[i];
+    return vote === undefined ? (has(`Reviewer ${i + 1} joins`) ? 'joined' : 'empty') : vote ? 'yes' : 'no';
+  });
+  return { coin, seats };
 }
 
 /** What the section shows for a state: text for the status line and html for the rest. */
@@ -76,7 +95,7 @@ export function liveView({ phase, txs, job, end, error, reload }) {
     sending: 'Sending the vote…',
     settling: 'The vote is decided. Moving the money…',
     done: end?.paid ? `Job ${job?.jobId}: the seller got ${xlm(end.budget)}.` : `Job ${job?.jobId}: the buyer got ${xlm(end?.budget ?? 0)} back.`,
-    failed: reload ? error : `This job stopped: ${error}. You can start a new one, and the recorded job above still works.`,
+    failed: error,
     stuck: error,
   }[phase];
   return {
@@ -104,8 +123,8 @@ function workHtml(job) {
 const endHtml = (end) => `<p><a href="${EXPLORER}${esc(end.txHash)}" target="_blank" rel="noopener noreferrer">See the ${end.paid ? 'payout' : 'refund'} on the explorer</a></p>
 <p>${end.fees ? `The contract calls cost ${xlm(end.fees)} in network fees, paid in test money. ` : ''}The keys were only in this tab and nobody can use these accounts once you close it.</p>`;
 
-/** Connects the section's elements to the job. `$` finds an element by id. */
-export function mountLive({ $, connect }) {
+/** Connects the section's elements to the job. `$` finds an element by id, `draw` draws the picture. */
+export function mountLive({ $, connect, draw = () => {} }) {
   const drawn = {};
   const top = (id) => $(id).getBoundingClientRect().top;
   const paint = (state) => {
@@ -115,6 +134,9 @@ export function mountLive({ $, connect }) {
     if (pressed) $('live-now').focus({ preventScroll: true });
     if ($('live-now').textContent !== v.now) $('live-now').textContent = v.now;
     $('live-now').className = v.mood;
+    const scene = liveScene(state);
+    $('live-stage').hidden = !scene;
+    if (scene) draw(scene);
     $('live-start').hidden = !v.canStart;
     $('live-honest').className = v.canRetry ? 'quiet' : ''; // one dark button at a time
     $('live-votes').hidden = !v.canVote;
@@ -129,6 +151,8 @@ export function mountLive({ $, connect }) {
       drawn[part] = v[part];
     }
     if (pressed) $('live-now').scrollIntoView({ block: 'nearest' });
+    if (v.canRetry) $('live-retry').scrollIntoView({ block: 'nearest' });
+    if (v.mood === 'result') $('live-stage').scrollIntoView({ block: 'nearest' }); // the line above it stays on screen
     // The table appears above the line someone is reading. If it landed above the screen, go to its top.
     if (v.canVote && state.job.votes.length === 0 && top('live-work') < 0 && top('live-now') > 0) $('live-work').scrollIntoView();
   };

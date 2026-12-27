@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createLive, liveView, mountLive } from '../web/live.mjs';
+import { createLive, liveScene, liveView, mountLive } from '../web/live.mjs';
 import { FakeChain, fixtureTxs, acct } from './helpers.mjs';
 
 const TX = fixtureTxs.find((t) => t.fee_charged !== '1');
@@ -16,9 +16,10 @@ function setUp({ over = {}, connect } = {}) {
     accept: (id, m) => tx(chain.accept(id, m)), vote: (...a) => tx(chain.vote(...a)), submit: (id, h) => chain.submit(id, h), finalize: (id) => tx(chain.finalize(id)), ...over,
   };
   const seen = [];
+  const states = [];
   const tools = { wallet, reader: chain, fetchTx: async (_s, h) => (h === TX.hash ? TX : { fee_charged: '100' }), sleep: async () => {} };
-  const live = createLive({ connect: connect ?? (async () => tools), paint: (s) => seen.push({ phase: s.phase, ...liveView(s) }) });
-  return { chain, live, seen, tools, last: () => seen.at(-1) };
+  const live = createLive({ connect: connect ?? (async () => tools), paint: (s) => { states.push({ ...s, job: s.job && { ...s.job, votes: [...s.job.votes] } }); seen.push({ phase: s.phase, ...liveView(s) }); } });
+  return { chain, live, seen, states, tools, last: () => seen.at(-1) };
 }
 
 test('an honest job on the page: matching table, two yes votes, the seller is paid', async () => {
@@ -63,14 +64,14 @@ test('a second press does nothing while a job opens or a vote is on its way', as
 test('when testnet refuses, the page says so and offers a new start', async () => {
   const faucet = setUp({ over: { fund: async () => { throw new Error('faucet <b>busy</b>'); } } });
   await faucet.live.start(true);
-  assert.match(faucet.last().now, /This job stopped: faucet <b>busy<\/b>/); // page.mjs sets this one with textContent
+  assert.match(faucet.last().now, /This job is not open yet: faucet <b>busy<\/b>/); // page.mjs sets this one with textContent
   assert.ok(faucet.last().canStart && !faucet.last().canVote);
   const sdk = setUp({ connect: async () => { throw new Error('no sdk'); } });
   await sdk.live.start(true);
   assert.equal(sdk.last().phase, 'failed');
   assert.match(sdk.last().now, /could not load its Stellar code .* Reload/);
   assert.equal(sdk.last().canStart, false);
-  assert.equal(faucet.last().canRetry, false);
+  assert.deepEqual([faucet.last().canRetry, sdk.last().canRetry], [true, false]);
 });
 
 test('a vote that fails can be tried again on the same job, and is counted once', async () => {
@@ -114,6 +115,65 @@ test('a payout that fails is tried again without a new vote, and a payout that l
   assert.deepEqual([sent, chain.votes.length, last().txs.match(/<li>/g).length], [1, 2, 10]);
 });
 
+test('a job that gets stuck while opening carries on from the step that failed', async () => {
+  for (const step of ['fund', 'open', 'approveCommittee', 'accept', 'submit']) {
+    const { live, chain, tools, last } = setUp();
+    const real = tools.wallet[step];
+    let failed = false;
+    tools.wallet[step] = async (...a) => { if (!failed) { failed = true; throw new Error('no route'); } return real(...a); };
+    await live.start(true);
+    assert.equal(last().phase, 'stuck', step);
+    assert.match(last().now, /not open yet: no route\. Try again carries on/);
+    await live.retry();
+    assert.equal(last().phase, 'voting', step);
+    assert.equal(new Set(chain.log).size, chain.log.length, `${step}: ${chain.log}`); // no step was sent twice
+    assert.equal(last().txs.match(/<li>/g).length, 7, step);
+  }
+});
+
+test('a reviewer who is still joining when another one fails is waited for, not sent again', async () => {
+  const { live, chain, tools, last } = setUp();
+  const real = tools.wallet.accept;
+  let go;
+  let sent = 0;
+  tools.wallet.accept = async (id, m) => {
+    sent += 1;
+    if (m === acct(22) && sent <= 3) throw new Error('refused');
+    if (m === acct(23)) await new Promise((r) => { go = r; });
+    return real(id, m);
+  };
+  await live.start(true);
+  assert.equal(last().phase, 'stuck');
+  const again = live.retry();
+  await new Promise((r) => setImmediate(r));
+  go();
+  await again;
+  assert.equal(last().phase, 'voting');
+  assert.equal(sent, 4); // three reviewers and one second try
+  assert.equal(chain.log.filter((l) => l.startsWith('accept')).length, 3);
+});
+
+test('the picture follows the job: money, reviewers and votes', async () => {
+  const { live, states } = setUp();
+  await live.start(true);
+  await live.vote(false);
+  await live.vote(true);
+  await live.vote(true);
+  const seen = states.map(liveScene).map((s) => (s ? `${s.coin} ${s.seats.join(' ')}` : 'hidden'));
+  assert.equal(seen[0], 'buyer empty empty empty');
+  assert.ok(seen.includes('escrow empty empty empty'));
+  assert.ok(seen.includes('escrow joined joined joined'));
+  assert.ok(seen.includes('escrow no yes yes'));
+  assert.equal(seen.at(-1), 'seller no yes yes');
+  assert.equal(liveScene({ phase: 'idle', txs: [] }), null);
+  assert.equal(liveScene({ phase: 'failed', reload: true, txs: [] }), null);
+  const refund = setUp();
+  await refund.live.start(false);
+  await refund.live.vote(false);
+  await refund.live.vote(false);
+  assert.deepEqual(liveScene(refund.states.at(-1)), { coin: 'buyer', seats: ['no', 'no', 'joined'] });
+});
+
 test('only Try again looks like the next step while a job is stuck', async () => {
   const at = {};
   const $ = (id) => (at[id] ??= { hidden: false, className: '', textContent: '', focus() {}, scrollIntoView() {}, getBoundingClientRect: () => ({ top: 9 }), insertAdjacentHTML() {} });
@@ -155,7 +215,7 @@ test('while it opens, the status line counts the steps, and only waiting shows a
 
 test('the result and the errors are placed where the vote buttons were: after the table, before the start buttons', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const at = ['live-work', 'live-now', 'live-end', 'live-votes', 'live-retry', 'live-start', 'live-txs'].map((id) => page.indexOf(`id="${id}"`));
+  const at = ['live-work', 'live-stage', 'live-now', 'live-end', 'live-votes', 'live-retry', 'live-start', 'live-txs'].map((id) => page.indexOf(`id="${id}"`));
   assert.ok(at.every((x) => x > 0));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
 });

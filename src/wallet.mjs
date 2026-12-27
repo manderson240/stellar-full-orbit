@@ -8,6 +8,7 @@ import { fromHex, toHex } from './keccak.mjs';
 const PASSPHRASE = Networks.TESTNET;
 const SECONDS = 60; // a transaction in no ledger by then can never land, so sending it again is safe
 const SILENCE = 45_000; // milliseconds without any answer before the caller is told
+const LONGEST = 20_000; // one read cannot take longer, so the rest of a gap is a paused tab and not silence
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class WalletError extends Error {
@@ -30,17 +31,18 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
 
   /** The answer for one sent transaction, or null once the ledger clock says it can no longer land. */
   async function landed(txHash, maxTime) {
-    let heard = clock();
-    for (let i = 0; i < 180 && clock() - heard < SILENCE; i++) {
+    for (let i = 0, silent = 0; i < 180 && silent < SILENCE; i++) {
+      const from = clock();
       try {
         const got = await server.getTransaction(txHash);
         if (got.status !== 'NOT_FOUND') return got;
         if (Number(got.latestLedgerCloseTime) > maxTime) return null;
-        heard = clock();
+        silent = 0;
       } catch {
         // A failed read is not an answer, so ask again.
       }
       await sleep(pollMs);
+      silent += Math.min(clock() - from, LONGEST);
     }
     throw new WalletError(`testnet stopped answering, so transaction ${txHash} is unknown`);
   }
