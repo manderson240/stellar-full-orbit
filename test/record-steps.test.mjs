@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, BASE_FEE, Contract, Networks, TransactionBuilder, nativeToScVal } from '@stellar/stellar-sdk';
-import { stepOf, recordSteps } from '../src/record-steps.mjs';
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { deliverableOf } from '../src/deliverable.mjs';
+import { stepOf, recordSteps, writeSteps } from '../src/record-steps.mjs';
 import { acct, ctr } from './helpers.mjs';
 
 const HASH = 'cd'.repeat(32);
@@ -43,4 +47,12 @@ test('recordSteps keeps the asked jobs in ledger order, reads transfers for the 
   assert.equal(job.steps[1].transfers, undefined);
   txs[end].successful = false;
   await assert.rejects(recordSteps(args), /did not succeed/);
+});
+
+test('the hash file holds the hash of exactly what steps.json holds', () => {
+  const root = mkdtempSync(join(tmpdir(), 'steps-'));
+  mkdirSync(join(root, 'docs'));
+  writeSteps({ schema: 1, jobs: [{ jobId: '2' }] }, root);
+  const file = readFileSync(join(root, 'docs/steps.json'), 'utf8');
+  assert.equal(readFileSync(join(root, 'docs/steps.json.keccak256'), 'utf8').trim(), deliverableOf(JSON.parse(file)));
 });

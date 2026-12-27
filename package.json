@@ -13,6 +13,7 @@
     "terms": "node src/terms-cli.mjs",
     "verify": "node src/verify.mjs",
     "demo": "node src/demo.mjs",
+    "try": "node src/try.mjs",
     "loc": "node src/loc.mjs",
     "deploy": "node src/deploy.mjs",
     "record-jobs": "node src/record-jobs.mjs",

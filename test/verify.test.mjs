@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -145,4 +145,11 @@ test('npm run terms prints the 402 body once every value is set', () => {
   assert.equal(body.accepts[0].scheme, 'arl-escrow');
   assert.equal(body.accepts[0].extra.committee.length, 3);
   assert.ok(acct(1));
+});
+
+test('a recorded job without a settle transaction is not called a fixture', () => {
+  const snap = JSON.parse(readFileSync(new URL('../docs/snapshot/testnet.json', import.meta.url), 'utf8'));
+  snap.jobs[0].settleTx = null;
+  assert.equal(verifySnapshot(snap)[0].settleTx, 'none recorded');
+  assert.equal(verifySnapshot({ ...snap, fixture: true })[0].settleTx, 'none, fixture');
 });

@@ -2,7 +2,7 @@
 
 Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money. If the deadline passes before the money is released, the buyer can get it back.
 
-**[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop. It needs no wallet, no key and no install. Each step links its transactions, and a button compares the recorded job with the live chain.
+**[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop. Each step links its transactions, and a button compares the recorded job with the live chain. Then run your own job on the same page: it opens a new one on testnet, you cast the reviewers' votes, and the contract pays the seller or refunds the buyer. It needs no wallet, no key of yours and no install.
 
 ## For judges: check it with one command
 
@@ -17,6 +17,8 @@ It replays five recorded testnet jobs, each with a different ending, and compare
 - **A paid job:** [opened](https://testnet.steexp.com/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://testnet.steexp.com/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
 - **A rejected job:** [refunded to the buyer](https://testnet.steexp.com/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) after two reviewers voted no.
 - **What is not done yet:** no users, no audit and testnet only. I ran every side of these jobs myself, reviewers included. See Limits.
+
+To run your own job from a terminal instead, use `npm run try`. It asks whether the seller should tell the truth and how each reviewer votes. `npm run try -- --seller wrong --votes no,no` does not ask.
 
 The page is static files in this repository. To open it from a clone, run `python3 -m http.server 8000` in the folder and go to `http://localhost:8000`.
 
@@ -242,7 +244,8 @@ The spec's own section 7 lists four limits.
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
-| Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold, vote counts, amount, buyer and seller. The last three are recorded in `docs/deployments.json`, not in the snapshot. It also checks `docs/steps.json` against its hash file, against the snapshot on the fingerprint, the votes and the last transaction, and against `docs/deployments.json` on the money. It does not look up the linked transactions. It is read only and cannot open a job. |
+| Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold, vote counts, amount, buyer and seller. The last three are recorded in `docs/deployments.json`, not in the snapshot. It also checks `docs/steps.json` against its hash file, which is not a signature either, against the snapshot on the fingerprint, the votes and the last transaction, and against `docs/deployments.json` on the money. It does not look up the linked transactions. These two parts are read only. |
+| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts, the testnet faucet fills them, and the job is to summarise the transaction that made them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. **It has not run against testnet yet.** |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
@@ -312,9 +315,9 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 130 |
+| Node | `npm test` | 151 |
 
-The Node suite covers the demo page's steps and its check, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
+The Node suite covers the demo page's steps, its check and the job a visitor runs, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
 ## Limits
 
@@ -325,7 +328,7 @@ The Node suite covers the demo page's steps and its check, including a changed s
 - An approved job that nobody finalizes before `expires_at` can still be refunded.
 - Opening each recorded testnet job cost more than the work it paid for. The five jobs of 2026-12-15 cost about 13.8 million stroops each against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. Settling job 7 cost 61970753 more, so that 1 XLM job cost about 17 XLM in those two transactions. Market fit gives the job size where the cost makes sense.
 - The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer. The buyer then gets a 409 while the job is still Funded, and a 402 once the work is submitted.
-- A standard x402 client cannot pay this scheme. A buyer has to open the job on chain with `router.open` or the four separate calls. In this repository only `npm run record-jobs` does that. `src/buyer.mjs` checks terms and answers and never opens or funds a job.
+- A standard x402 client cannot pay this scheme. A buyer has to open the job on chain with `router.open` or the four separate calls. In this repository only `npm run record-jobs`, `npm run try` and the demo page do that, each for accounts it controls. `src/buyer.mjs` checks terms and answers and never opens or funds a job.
 - Only the seller has a start command. I ship no command that starts a buyer or a member on its own, and the served seller is set up for one request with one fixed member list.
 - After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.
 - My design choice: the vote window starts at the first `vote`, because the kernel stores no submit time. A submitted job that nobody votes on can only be refunded by the kernel's `claim_refund` after expiry.
@@ -385,19 +388,22 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/evidence.mjs | 84 |
 | src/horizon.mjs | 10 |
 | src/jcs.mjs | 22 |
-| src/keccak.mjs | 87 |
+| src/keccak.mjs | 90 |
+| src/live-job.mjs | 92 |
 | src/loc.mjs | 25 |
 | src/member.mjs | 85 |
 | src/policy.mjs | 54 |
 | src/record-jobs.mjs | 180 |
-| src/record-steps.mjs | 65 |
+| src/record-steps.mjs | 70 |
 | src/rpc-check.mjs | 16 |
 | src/rpc.mjs | 79 |
 | src/seller.mjs | 136 |
 | src/serve.mjs | 45 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
+| src/try.mjs | 68 |
 | src/verify.mjs | 83 |
+| src/wallet.mjs | 105 |
 | test/adapters.test.mjs | 252 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
@@ -406,19 +412,23 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/helpers.mjs | 99 |
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
+| test/live-job.test.mjs | 104 |
+| test/live-page.test.mjs | 75 |
 | test/member.test.mjs | 94 |
-| test/page.test.mjs | 248 |
+| test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
-| test/record-steps.test.mjs | 46 |
+| test/record-steps.test.mjs | 58 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
-| test/verify.test.mjs | 148 |
-| web/style.css | 80 |
-| web/page.mjs | 88 |
+| test/verify.test.mjs | 155 |
+| test/wallet.test.mjs | 119 |
+| web/style.css | 84 |
+| web/live.mjs | 72 |
+| web/page.mjs | 114 |
 | web/sdk.mjs | 11 |
-| web/story.mjs | 154 |
-| index.html | 66 |
-| total | 5184 |
+| web/story.mjs | 157 |
+| index.html | 78 |
+| total | 5903 |
 
 ## Future roadmap
 

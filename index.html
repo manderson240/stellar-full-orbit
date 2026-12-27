@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gC636tsrgg8YjRrz4oG4k+rdoPlAXz/gDNXxpHoaRoU='; style-src 'self'; img-src 'self'; connect-src 'self' https://soroban-testnet.stellar.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gC636tsrgg8YjRrz4oG4k+rdoPlAXz/gDNXxpHoaRoU='; style-src 'self'; img-src 'self'; connect-src 'self' https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org; base-uri 'none'; form-action 'none'">
 <title>Stellar Full Orbit: follow one paid job</title>
-<meta name="description" content="Escrow on Stellar for work a buyer cannot judge alone. Step through one real testnet job, no wallet needed.">
+<meta name="description" content="Escrow on Stellar for work a buyer cannot judge alone. Step through one real testnet job, then open your own and vote on it. No wallet needed.">
 <link rel="icon" href="./docs/stellar_orbit_logo.svg">
 <link rel="stylesheet" href="./web/style.css">
 <script type="importmap">{"imports":{"@stellar/stellar-sdk":"./web/sdk.mjs"}}</script>
@@ -35,7 +35,7 @@
 <h1>When a buyer can’t judge the work, a group votes on it</h1>
 <p>Stellar Full Orbit is escrow on Stellar. It holds the buyer’s money until reviewers both sides agreed on have voted. Their vote decides who gets it.</p>
 <button id="start" disabled>Follow one paid job</button>
-<p class="note">Five steps, about a minute, no wallet. It is a real job on Stellar testnet, and I ran every side of it myself.</p>
+<p class="note">Five steps, about a minute, no wallet. It is a real job on Stellar testnet, and I ran every side of it myself. Then you can <a href="#live">run your own job and vote on it</a>.</p>
 <p id="load-error" role="alert" hidden></p>
 <noscript><p>This page needs JavaScript. The same job is in the README on GitHub.</p></noscript>
 </section>
@@ -56,9 +56,21 @@
 <p class="note">It does not look up the linked transactions. Open those on the explorer.</p>
 </section>
 
+<section id="live" class="below">
+<h2>Run your own job</h2>
+<p>Here you are the reviewers. The page opens a new job on Stellar testnet and the seller hands in an answer. You see the same work done again, cast the votes, and the contract moves the money.</p>
+<div id="live-start" class="choices"><button id="live-honest" disabled>Start with an honest seller</button><button id="live-wrong" class="quiet" disabled>Start with a seller who changes the answer</button></div>
+<p class="note">No wallet and no sign up. The page makes five throwaway accounts, and Stellar’s faucet fills them with free test money. The keys stay in this tab, so if you close it the job stops there.</p>
+<p id="live-now" role="status" tabindex="-1"></p>
+<div id="live-work"></div>
+<div id="live-votes" hidden><h3 id="live-ask"></h3><div class="choices"><button id="live-yes">Yes, pay the seller</button><button id="live-no" class="quiet">No, don’t pay</button></div></div>
+<div id="live-end"></div>
+<ul id="live-txs" class="txs" aria-label="Transactions of your job"></ul>
+</section>
+
 <section class="below">
 <h2>What is not done yet</h2>
-<p>This is testnet only, with no users and no security audit. I ran every side of these jobs myself, reviewers included, so they show how it works and not that strangers trust it. The contract cannot prove that a reviewer did the work.</p>
+<p>This is testnet only, with no users and no security audit. I ran every side of the recorded jobs myself, reviewers included, so they show how it works and not that strangers trust it. In your own job one person holds every key too. The contract cannot prove that a reviewer did the work.</p>
 <p>The <a href="https://github.com/manderson240/stellar-full-orbit#limits">README lists the other limits</a>. With Node installed, <code>npm ci && npm run demo</code> checks all five recorded jobs.</p>
 </section>
 </main>

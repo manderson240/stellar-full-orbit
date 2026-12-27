@@ -46,6 +46,12 @@ export async function recordSteps({ jobs, accounts, read }) {
   }));
 }
 
+/** Writes docs/steps.json and the hash of exactly that file next to it. */
+export function writeSteps(out, root = ROOT) {
+  writeFileSync(`${root}/${OUT}`, JSON.stringify(out, null, 2) + '\n');
+  writeFileSync(`${root}/${OUT}.keccak256`, deliverableOf(out) + '\n');
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const json = (f) => JSON.parse(readFileSync(`${ROOT}/${f}`, 'utf8'));
   const d = json('docs/deployments.json');
@@ -59,7 +65,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     accounts: [d.payTo, ...d.committee], read,
   });
   const out = { schema: 1, network: d.network, source: HORIZON, readOn: new Date().toISOString().slice(0, 10), jobs };
-  writeFileSync(`${ROOT}/${OUT}`, JSON.stringify(out, null, 2) + '\n');
-  writeFileSync(`${ROOT}/${OUT}.keccak256`, deliverableOf(out) + '\n');
+  writeSteps(out);
   console.log(`${OUT}: ${jobs.map((j) => `job ${j.jobId}, ${j.steps.length} transactions`).join('; ')}`);
 }

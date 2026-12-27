@@ -33,7 +33,7 @@ export function verifySnapshot(snap) {
       tallyState = want === j.outcome ? 'matches' : 'MISMATCH';
       if (tallyState === 'MISMATCH') problems.push(`tally: ${j.approvals} approvals and ${j.rejections} rejections of ${j.committeeSize} at threshold ${j.threshold} give ${want}, chain says ${j.outcome}`);
     }
-    return { jobId: j.jobId, outcome: j.outcome, deliverable, tally: tallyState, settleTx: j.settleTx ?? 'none, fixture', problems };
+    return { jobId: j.jobId, outcome: j.outcome, deliverable, tally: tallyState, settleTx: j.settleTx ?? (snap.fixture ? 'none, fixture' : 'none recorded'), problems };
   });
 }
 

@@ -1,0 +1,92 @@
+import { deliverableOf } from './deliverable.mjs';
+import { keccak256, keccakHex, toHex } from './keccak.mjs';
+import { NETWORK, POLICY, SOURCE_ALLOWLIST, explainTx, parseSpec, specBytes } from './policy.mjs';
+import { tally } from './compare.mjs';
+
+// One new job on the deployed contracts, from funding to payout, with a person casting the votes.
+// The demo page and `npm run try` both use it. The wallet, the reader and Horizon are passed in.
+
+export const PRICE = '1000000000'; // 100 XLM in stroops
+export const THRESHOLD = 2;
+const VOTE_WINDOW = 3600;
+const EXPIRES_IN = 7200;
+const ZERO = '0x' + '00'.repeat(32);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Reads until `good` accepts the answer. Horizon and the RPC can trail the ledger by a few seconds. */
+async function until(read, good, what, sleep) {
+  let last = 'no answer';
+  for (let i = 0; i < 20; i++) {
+    try {
+      const got = await read();
+      if (good(got)) return got;
+      last = 'not there yet';
+    } catch (e) {
+      last = String(e?.message ?? e);
+    }
+    await sleep(1500);
+  }
+  throw new Error(`${what} could not be read (${last})`);
+}
+
+/**
+ * Makes the accounts, opens the job, lets the reviewers join and hands in the answer.
+ * The work is a summary of the transaction that made this job's own accounts, so it never existed before.
+ * With honest false the seller changes the fee in its answer. `say` gets each transaction as it lands.
+ */
+export async function openJob({ wallet, reader, fetchTx, honest, say = () => {}, sleep = pause }) {
+  const txs = [];
+  const did = (label, { txHash }) => { txs.push({ label, txHash }); say({ label, txHash }); };
+
+  const made = await wallet.fund();
+  did('Accounts made and filled', made);
+  const spec = specBytes({ policy: POLICY, network: NETWORK, tx_hash: made.txHash, source: SOURCE_ALLOWLIST[0] });
+  const specHash = toHex(keccak256(spec));
+  const job = await wallet.open({
+    client: wallet.buyer, provider: wallet.seller, budget: PRICE, expiresAt: (await reader.now()) + EXPIRES_IN,
+    taskHash: keccakHex(`task:${made.txHash}`), specUri: `${SOURCE_ALLOWLIST[0]}/transactions/${made.txHash}`,
+    spec, specHash, committee: wallet.committee, threshold: THRESHOLD, voteWindow: VOTE_WINDOW,
+  });
+  const { jobId } = job;
+  did('Buyer opens the job and locks the money', job);
+  did('Seller approves the reviewers', await wallet.approveCommittee(jobId));
+  await Promise.all(wallet.committee.map(async (m, i) => did(`Reviewer ${i + 1} joins`, await wallet.accept(jobId, m))));
+
+  const readTx = (s) => until(() => fetchTx(s.source, s.tx_hash), Boolean, 'the transaction to summarise', sleep);
+  const truth = explainTx(parseSpec(spec), specHash, await readTx(parseSpec(spec)));
+  const answer = honest ? truth : { ...truth, fee_charged: '1' };
+  did('Seller hands in the answer', await wallet.submit(jobId, deliverableOf(answer)));
+
+  // From here on it is the reviewers' side: the request and the seller's fingerprint are read back from the chain.
+  const held = await until(() => reader.getJob(jobId), (j) => j.state === 'Submitted', `job ${jobId}`, sleep);
+  const cfg = await reader.getConfig(jobId);
+  const asked = parseSpec(cfg.spec);
+  const again = explainTx(asked, cfg.specHash, await readTx(asked));
+  return { jobId, budget: held.budget, answer, again, workHash: held.workHash, redone: deliverableOf(again), txs, votes: [] };
+}
+
+/** One reviewer's vote, cast as decided by the person. Returns 'pending', 'completed' or 'rejected'. */
+export async function castVote({ wallet, job, approve, say = () => {} }) {
+  const seat = job.votes.length;
+  const { txHash } = await wallet.vote(job.jobId, wallet.committee[seat], approve, approve ? job.workHash : ZERO, job.redone);
+  const step = { label: `Reviewer ${seat + 1} votes ${approve ? 'yes' : 'no'}`, txHash };
+  job.votes.push(approve);
+  job.txs.push(step);
+  say(step);
+  const yes = job.votes.filter(Boolean).length;
+  return tally(wallet.committee.length, THRESHOLD, yes, job.votes.length - yes);
+}
+
+/** Triggers the payout or the refund, then reads from the chain how the job ended and what the fees were. */
+export async function settle({ wallet, reader, fetchTx, job, say = () => {}, sleep = pause }) {
+  const { txHash } = await wallet.finalize(job.jobId);
+  const end = await until(() => reader.getJob(job.jobId), (j) => j.state === 'Completed' || j.state === 'Rejected', `job ${job.jobId}`, sleep);
+  const paid = end.state === 'Completed';
+  const step = { label: paid ? 'The seller is paid' : 'The buyer is refunded', txHash };
+  job.txs.push(step);
+  say(step);
+  // Fees are a detail at the end, so a slow Horizon leaves them out instead of failing the job.
+  const fees = await Promise.all(job.txs.slice(1).map((t) => until(() => fetchTx(SOURCE_ALLOWLIST[0], t.txHash), Boolean, 'fee', sleep)))
+    .then((list) => String(list.reduce((sum, t) => sum + BigInt(t.fee_charged), 0n)), () => null);
+  return { state: end.state, paid, budget: end.budget, txHash, fees };
+}

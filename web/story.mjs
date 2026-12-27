@@ -8,8 +8,8 @@ const HORIZON = 'https://horizon-testnet.stellar.org/transactions/';
 
 const SEAT = ['First reviewer', 'Second reviewer', 'Third reviewer'];
 const short = (id) => `${id.slice(0, 4)}…${id.slice(-4)}`;
-const print = (hash) => `${hash.slice(0, 6)}…${hash.slice(-4)}`;
-const xlm = (stroops) => `${Number(stroops) / 1e7} XLM`;
+export const print = (hash) => `${hash.slice(0, 6)}…${hash.slice(-4)}`;
+export const xlm = (stroops) => `${Number(stroops) / 1e7} XLM`;
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const clock = (iso) => `${iso.slice(11, 19)} UTC`;
 
@@ -112,16 +112,19 @@ export async function runCheck({ snap, pinned, deployments, steps, stepsPinned, 
   let rows = [];
   let error = null;
   try {
-    const live = await within(openReader().then((reader) => compareJob(snap.jobs[at], reader)), timeoutMs);
+    const live = await within(openReader().catch((e) => { throw Object.assign(e, { ours: true }); }).then((reader) => compareJob(snap.jobs[at], reader)), timeoutMs);
     rows = [...live.rows, ...moneyRows(deployments, live.job)];
   } catch (e) {
-    error = String(e?.message ?? e);
+    const why = String(e?.message ?? e);
+    error = e?.ours
+      ? `This page could not load its own Stellar code (${why}). Reload the page to try again.`
+      : `This browser could not read Stellar testnet (${why}). Testnet may be down, or the call was blocked.`;
   }
   const wrong = problems.length > 0 || rows.some((r) => !r.ok);
   return { jobId, verdict: wrong ? 'mismatch' : error ? 'unreachable' : 'match', rows, problems, error };
 }
 
-const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const out = (hash, label) => `<a href="${EXPLORER}${esc(hash)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 
 export function sceneHtml(s, i, n) {
@@ -144,10 +147,10 @@ const value = ({ field }, v) => {
 export function checkHtml(r) {
   const head = {
     match: ['It matches', `Testnet holds the same ${r.rows.length} values for job ${r.jobId} as the recorded copy.`],
-    mismatch: ['It does not match', 'The recorded copy on this page is not what it should be. The lines below say where.'],
-    unreachable: ['Nothing was compared', 'The steps above are still the recorded copy.'],
+    mismatch: ['It does not match', `The recorded copy of job ${r.jobId} on this page is not what it should be. The lines below say where.`],
+    unreachable: ['Nothing was compared', `Job ${r.jobId} was not read. The steps above are still the recorded copy.`],
   }[r.verdict];
-  const lines = [...r.problems, ...(r.error ? [`This browser could not read Stellar testnet (${r.error}). Testnet may be down, or the call was blocked.`] : [])];
+  const lines = [...r.problems, ...(r.error ? [r.error] : [])];
   const table = r.rows.length === 0 ? '' : `<table><thead><tr><th scope="col">Value</th><th scope="col">Recorded</th><th scope="col">Testnet now</th></tr></thead>
 <tbody>${r.rows.map((x) => `<tr class="${x.ok ? 'ok' : 'bad'}"><th scope="row">${FIELD[x.field]}</th><td>${esc(value(x, x.recorded))}</td><td>${esc(value(x, x.live))} <b>${x.ok ? 'same' : 'different'}</b></td></tr>`).join('')}</tbody></table>`;
   return `<div class="verdict ${r.verdict}"><h3>${head[0]}</h3><p>${head[1]}</p></div>${lines.map((l) => `<p class="problem">${esc(l)}</p>`).join('')}${table}`;

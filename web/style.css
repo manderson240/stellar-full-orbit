@@ -55,6 +55,10 @@ dd { margin: 0; font-weight: 650; text-align: right; font-variant-numeric: tabul
 .txs a { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; }
 .txs span { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+.choices { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1rem 0; }
+#live { scroll-margin-top: 1rem; }
+#live-now { font-weight: 650; }
+#live-now:focus { outline: none; }
 .below { margin-top: 2.2rem; padding-top: 1.5rem; border-top: 3px solid var(--ink); }
 .below h2 { font-size: 1.45rem; }
 .verdict { margin: 1.2rem 0 .8rem; padding: .9rem 1.1rem; border-radius: .7rem; color: #fff; background: var(--soft); }

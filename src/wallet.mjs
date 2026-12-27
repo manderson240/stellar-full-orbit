@@ -1,0 +1,105 @@
+import { Address, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { fromHex, toHex } from './keccak.mjs';
+
+// Throwaway testnet accounts that sign and send from a page or from Node. It has the write methods
+// of cli.mjs under the same names. Keys are made here, stay in memory and are never printed, stored
+// or sent. The passphrase is fixed to testnet, so nothing signed here is valid on mainnet.
+
+const PASSPHRASE = Networks.TESTNET;
+const SECONDS = 60; // a transaction in no ledger by then can never land, so sending it again is safe
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export class WalletError extends Error {
+  name = 'WalletError';
+}
+
+const u64 = (n) => nativeToScVal(BigInt(n), { type: 'u64' });
+const u32 = (n) => nativeToScVal(Number(n), { type: 'u32' });
+const i128 = (n) => nativeToScVal(BigInt(n), { type: 'i128' });
+const text = (s) => nativeToScVal(s, { type: 'string' });
+const bytes = (b) => nativeToScVal(b, { type: 'bytes' });
+const hash = (h) => bytes(fromHex(h));
+const addr = (a) => new Address(a).toScVal();
+
+/** @param {{server:object, kernel:string, evaluator:string, router:string}} o server is an rpc.Server */
+export function createWallet({ server, kernel, evaluator, router, sleep = pause, pollMs = 1000, retryMs = 3000, tries = 5 }) {
+  const [buyer, seller, ...reviewers] = Array.from({ length: 5 }, () => Keypair.random());
+  const byId = new Map([buyer, seller, ...reviewers].map((k) => [k.publicKey(), k]));
+
+  /** The answer for one sent transaction, or null once the ledger clock says it can no longer land. */
+  async function landed(txHash, maxTime) {
+    for (let silent = 0; silent < 30;) {
+      try {
+        const got = await server.getTransaction(txHash);
+        if (got.status !== 'NOT_FOUND') return got;
+        if (Number(got.latestLedgerCloseTime) > maxTime) return null;
+        silent = 0;
+      } catch {
+        silent += 1; // a failed read is not an answer, so ask again
+      }
+      await sleep(pollMs);
+    }
+    throw new WalletError(`testnet stopped answering, so transaction ${txHash} is unknown`);
+  }
+
+  /**
+   * Simulates, signs, sends and waits, and does it all again if that did not work. Two causes are
+   * normal: the node read has not caught up with the last transaction yet, or two visitors opened a
+   * job in the same ledger, and the second simulation named a job id that is now taken.
+   */
+  async function send(who, operations, { contractCall = true } = {}) {
+    let last;
+    for (let i = 0; i < tries; i++) {
+      if (i > 0) await sleep(retryMs);
+      let tx;
+      let maxTime;
+      try {
+        const [account, ledger] = await Promise.all([server.getAccount(who.publicKey()), server.getLatestLedger()]);
+        maxTime = Number(ledger.closeTime) + SECONDS; // the ledger's clock, because the visitor's may be wrong
+        const draft = new TransactionBuilder(account, { fee: String(Number(BASE_FEE) * 100), networkPassphrase: PASSPHRASE, timebounds: { minTime: 0, maxTime } });
+        for (const op of operations) draft.addOperation(op);
+        tx = draft.build();
+        if (contractCall) tx = await server.prepareTransaction(tx);
+      } catch (e) {
+        last = String(e?.message ?? e);
+        continue;
+      }
+      tx.sign(who);
+      const txHash = toHex(tx.hash()).slice(2);
+      const sent = await server.sendTransaction(tx).catch(() => null); // no answer: it may still have arrived, so look for it
+      if (sent?.status === 'ERROR' || sent?.status === 'TRY_AGAIN_LATER') { last = `testnet answered ${sent.status}`; continue; }
+      const got = await landed(txHash, maxTime);
+      if (got?.status === 'SUCCESS') return { txHash, out: got.returnValue ? scValToNative(got.returnValue) : null };
+      last = got ? `transaction ${txHash} failed on chain` : `transaction ${txHash} was not included`;
+    }
+    throw new WalletError(`${last} (${tries} tries)`);
+  }
+  const call = (who, contract, fn, args) => send(who, [new Contract(contract).call(fn, ...args)]);
+  const signer = (id) => byId.get(id) ?? (() => { throw new WalletError(`no key for ${id}`); })();
+
+  return {
+    buyer: buyer.publicKey(),
+    seller: seller.publicKey(),
+    committee: reviewers.map((k) => k.publicKey()),
+    /** Friendbot gives the buyer free testnet XLM, then the buyer opens the other accounts in one transaction. */
+    async fund(startingBalance = '500') {
+      // The SDK looks the funding up once, at once, so it can report a miss for money that did arrive. What counts is whether the buyer can pay.
+      const refused = await server.fundAddress(buyer.publicKey()).then(() => null, (e) => e);
+      const accounts = [seller, ...reviewers].map((k) => Operation.createAccount({ destination: k.publicKey(), startingBalance }));
+      return send(buyer, accounts, { contractCall: false }).catch((e) => { throw refused ? new WalletError(`the testnet faucet gave no money: ${refused.message}`) : e; });
+    },
+    async open({ client, provider, budget, expiresAt, taskHash, specUri, spec, specHash, committee, threshold, voteWindow }) {
+      const r = await call(signer(client), router, 'open', [
+        addr(client), addr(provider), i128(budget), u64(expiresAt), hash(taskHash), text(specUri), bytes(spec), hash(specHash),
+        xdr.ScVal.scvVec(committee.map(addr)), u32(threshold), u64(voteWindow),
+      ]);
+      return { ...r, jobId: String(r.out) }; // from the landed transaction. The simulated id may have gone to someone else
+    },
+    approveCommittee: (id) => call(seller, evaluator, 'approve_committee', [u64(id)]),
+    accept: async (id, member) => call(signer(member), evaluator, 'accept', [u64(id), addr(member)]),
+    vote: async (id, member, approve, deliverable, evidence) =>
+      call(signer(member), evaluator, 'vote', [u64(id), addr(member), xdr.ScVal.scvBool(approve), hash(deliverable), hash(evidence)]),
+    submit: (id, workHash) => call(seller, kernel, 'submit', [u64(id), hash(workHash), bytes(new Uint8Array())]),
+    finalize: (id) => call(buyer, evaluator, 'finalize', [u64(id)]),
+  };
+}

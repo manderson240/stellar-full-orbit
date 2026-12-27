@@ -41,6 +41,7 @@ test('limits are on the page: testnet only, no users, no audit, and I ran every 
 });
 
 test('every step shows recorded data and links each of its transactions on the explorer', () => {
+  assert.equal(EXPLORER, 'https://testnet.steexp.com/tx/');
   for (const id of ['2', '3']) {
     const story = storyOf(id);
     const linked = story.scenes.flatMap((s) => s.txs.map((t) => t.hash));
@@ -111,7 +112,7 @@ test('check: a refused call, a failed SDK load and a silent testnet each say not
     const r = await check({ openReader, timeoutMs: 20 });
     assert.equal(r.verdict, 'unreachable');
     assert.deepEqual(r.rows, []);
-    assert.match(checkHtml(r), /could not read stellar testnet/i);
+    assert.match(checkHtml(r), /could not (read stellar testnet|load its own stellar code)/i);
     assert.match(checkHtml(r), /recorded copy/i);
     assert.doesNotMatch(checkHtml(r), /everything matches/i);
   }
@@ -122,11 +123,18 @@ test('check: a tampered snapshot is still reported when testnet cannot be read',
   forged.jobs[0].manifest.fee_charged = '1';
   const r = await check({ snap: forged, openReader: async () => { throw new Error('down'); } });
   assert.equal(r.verdict, 'mismatch');
-  assert.match(checkHtml(r), /could not read stellar testnet/i);
+  assert.match(checkHtml(r), /nothing was|could not load/i);
+});
+
+test('check: a missing SDK file is not blamed on testnet', async () => {
+  const r = await check({ openReader: async () => { throw new Error('the Stellar SDK file did not load'); } });
+  assert.match(checkHtml(r), /could not load its own Stellar code/);
+  assert.doesNotMatch(checkHtml(r), /Testnet may be down/);
 });
 
 test('check: steps that disagree with the recorded job are a mismatch, and the honest steps are not', async () => {
   const edits = {
+    'the money locked': (l) => { l[0].transfers[0].stroops = '90000000'; },
     'the money': (l) => { l.at(-1).transfers[0].stroops = '90000000'; },
     'who was paid': (l) => { l.at(-1).transfers[0].to = deployments.buyer; },
     'the fingerprint': (l) => { l.find((s) => s.fn === 'submit').workHash = '0x' + 'ab'.repeat(32); },
@@ -176,12 +184,15 @@ test('page.mjs: a heading above the window is scrolled to, and a check can be pr
   let headingTop = 50;
   const element = () => ({ dataset: {}, focus() {}, scrollIntoView() { scrolled += 1; }, getBoundingClientRect: () => ({ top: 10 }), querySelector: () => ({ focus() {}, getBoundingClientRect: () => ({ top: headingTop }) }) });
   const real = globalThis.fetch;
+  const shown = [];
+  made.result = { ...element(), set innerHTML(v) { shown.push(v); }, get innerHTML() { return shown.at(-1); } };
   globalThis.document = { getElementById: (id) => (made[id] ??= element()) };
   // The kernel id is broken on purpose, so the check ends at once and never reaches the network.
   globalThis.fetch = async (u) => new Response(u.pathname.endsWith('deployments.json') ? JSON.stringify({ ...deployments, jobs: 'none' }) : readFileSync(u));
   try {
     await import('../web/page.mjs');
     made.start.onclick();
+    assert.match(made.source.textContent, /27 December 2026/);
     assert.equal(scrolled, 0);
     headingTop = -5;
     made.next.onclick();
@@ -193,7 +204,8 @@ test('page.mjs: a heading above the window is scrolled to, and a check can be pr
     const second = made['run-check'].onclick();
     assert.match(made.result.innerHTML, /Reading/);
     await Promise.all([first, second]);
-    assert.match(made.result.innerHTML, /verdict/);
+    assert.match(made.result.innerHTML, /verdict.*recorded copy of job 3/);
+    assert.ok(shown.every((v) => !/job 2/i.test(v)), 'the late answer for job 2 is dropped');
     assert.match(made['check-job'].textContent, /job 3/);
   } finally {
     globalThis.fetch = real;
@@ -230,10 +242,10 @@ test('the page runs in a browser: no node builtin, no Buffer, and every bare imp
   assert.ok(seen.has('src/rpc.mjs') && seen.has('src/compare.mjs'), 'the page uses the same code as npm run verify');
 });
 
-test('the page loads nothing from another site and may call only the testnet RPC', () => {
+test('the page loads nothing from another site and may call only the testnet RPC, Horizon and faucet', () => {
   const csp = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'none'/);
-  assert.match(csp, /connect-src 'self' https:\/\/soroban-testnet\.stellar\.org(;|$)/);
+  assert.match(csp, /connect-src 'self' https:\/\/soroban-testnet\.stellar\.org https:\/\/horizon-testnet\.stellar\.org https:\/\/friendbot\.stellar\.org(;|$)/);
   const inline = page.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
   assert.ok(csp.includes(`'sha256-${createHash('sha256').update(inline).digest('base64')}'`), 'update the import map hash in the policy');
   for (const [, src] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) {

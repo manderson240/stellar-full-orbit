@@ -1,0 +1,119 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Account, Networks, StrKey, TransactionBuilder, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
+import { createWallet } from '../src/wallet.mjs';
+import { fromHex, toHex } from '../src/keccak.mjs';
+import { ctr } from './helpers.mjs';
+
+const [KERNEL, EVALUATOR, ROUTER] = [ctr(2), ctr(3), ctr(8)];
+const H = (n) => '0x' + n.repeat(32);
+const LEDGER = 1_800_000_000;
+
+/** A stand in for the RPC server. `answers` is used up one per sent transaction, then everything lands. */
+function fakeServer({ answers = [], returns = 9n, prepareFails = [], sendFails = 0 } = {}) {
+  const s = {
+    sent: [], funded: [], clock: LEDGER,
+    fundAddress: async (a) => { s.funded.push(a); },
+    getAccount: async (a) => new Account(a, '5'),
+    getLatestLedger: async () => ({ closeTime: String(s.clock) }),
+    prepareTransaction: async (tx) => { const e = prepareFails.shift(); if (e) throw new Error(e); return tx; },
+    sendTransaction: async (tx) => {
+      s.sent.push(tx);
+      if (sendFails-- > 0) throw new Error('connection lost');
+      const a = answers[0];
+      if (a === 'ERROR' || a === 'TRY_AGAIN_LATER') { answers.shift(); return { status: a }; }
+      return { status: 'PENDING', hash: toHex(tx.hash()).slice(2) };
+    },
+    getTransaction: async () => {
+      const a = answers.shift() ?? 'SUCCESS';
+      if (a === 'silent') throw new Error('no route');
+      return { status: a === 'late' ? 'NOT_FOUND' : a, latestLedgerCloseTime: a === 'late' ? s.clock + 61 : s.clock, returnValue: returns === null ? undefined : nativeToScVal(returns, { type: 'u64' }) };
+    },
+  };
+  return s;
+}
+const walletOn = (server, over) => createWallet({ server, kernel: KERNEL, evaluator: EVALUATOR, router: ROUTER, sleep: async () => {}, ...over });
+const decoded = (tx) => {
+  const { contractAddress, functionName, args } = tx.operations[0].func.invokeContract;
+  return { by: tx.source, contract: StrKey.encodeContract(contractAddress.contractId?.value ?? contractAddress.value.value ?? contractAddress.value), fn: functionName.toString(), args: args.map(scValToNative) };
+};
+const openArgs = (w) => ({ client: w.buyer, provider: w.seller, budget: '1000000000', expiresAt: 99, taskHash: H('11'), specUri: 'https://x.example/s', spec: new Uint8Array([123, 125]), specHash: H('22'), committee: w.committee, threshold: 2, voteWindow: 3600 });
+
+test('hex goes both ways', () => {
+  assert.deepEqual([...fromHex('0x00ff10')], [0, 255, 16]);
+  assert.equal(toHex(fromHex(H('ab'))), H('ab'));
+  assert.equal(fromHex('').length, 0);
+});
+
+test('every wallet has five fresh accounts, and friendbot is asked once', async () => {
+  const s = fakeServer({ returns: null });
+  const [w, other] = [walletOn(s), walletOn(s)];
+  const all = [w, other].flatMap((x) => [x.buyer, x.seller, ...x.committee]);
+  assert.equal(new Set(all).size, 10);
+  await w.fund();
+  assert.deepEqual(s.funded, [w.buyer]);
+  assert.deepEqual(s.sent[0].operations.map((o) => [o.type, o.destination]), [w.seller, ...w.committee].map((d) => ['createAccount', d]));
+  assert.equal(s.sent[0].source, w.buyer);
+});
+
+test('each call goes to the right contract, signed by the party it belongs to, for testnet only', async () => {
+  const s = fakeServer();
+  const w = walletOn(s);
+  const m = w.committee[1];
+  assert.equal((await w.open(openArgs(w))).jobId, '9');
+  await w.approveCommittee('9');
+  await w.accept('9', m);
+  await w.submit('9', H('55'));
+  await w.vote('9', m, false, H('00'), H('44'));
+  await w.finalize('9');
+  const got = s.sent.map(decoded);
+  assert.deepEqual(got.map((c) => [c.fn, c.by, c.contract]), [
+    ['open', w.buyer, ROUTER], ['approve_committee', w.seller, EVALUATOR], ['accept', m, EVALUATOR],
+    ['submit', w.seller, KERNEL], ['vote', m, EVALUATOR], ['finalize', w.buyer, EVALUATOR],
+  ]);
+  const open = got[0].args;
+  assert.deepEqual([open[0], open[1], open[2], open[3]], [w.buyer, w.seller, 1000000000n, 99n]);
+  assert.deepEqual([toHex(open[4]), open[5], toHex(open[6]), toHex(open[7])], [H('11'), 'https://x.example/s', '0x7b7d', H('22')]);
+  assert.deepEqual([open[8], open[9], open[10]], [w.committee, 2, 3600n]);
+  assert.deepEqual([got[4].args[1], got[4].args[2], toHex(got[4].args[3]), toHex(got[4].args[4])], [m, false, H('00'), H('44')]);
+  for (const tx of s.sent) {
+    assert.equal(tx.networkPassphrase, Networks.TESTNET);
+    assert.equal(tx.signatures.length, 1);
+    assert.equal(Number(tx.timeBounds.maxTime), LEDGER + 60); // from the ledger clock, not this computer's
+  }
+  await assert.rejects(w.accept('9', ctr(4)), /no key/);
+});
+
+test('a job id taken by another visitor: the failed open is simulated and sent again, and the id comes from the chain', async () => {
+  const s = fakeServer({ answers: ['FAILED', 'SUCCESS'], returns: 12n });
+  const w = walletOn(s);
+  assert.equal((await w.open(openArgs(w))).jobId, '12');
+  assert.equal(s.sent.length, 2);
+});
+
+test('it tries again after a busy network, a lagging node and a transaction that ran out of time', async () => {
+  for (const [name, o, sends] of [
+    ['busy', { answers: ['TRY_AGAIN_LATER', 'SUCCESS'] }, 2], ['old sequence', { answers: ['ERROR', 'SUCCESS'] }, 2],
+    ['late', { answers: ['late', 'SUCCESS'] }, 2], ['lagging node', { prepareFails: ['Error(Contract, #13)'] }, 1],
+  ]) {
+    const s = fakeServer(o);
+    await walletOn(s).approveCommittee('9');
+    assert.equal(s.sent.length, sends, name);
+  }
+});
+
+test('a lost answer never sends a second transaction while the first may still land', async () => {
+  const lost = fakeServer({ sendFails: 1 });
+  await walletOn(lost).finalize('9');
+  assert.equal(lost.sent.length, 1);
+  const quiet = fakeServer({ answers: Array(40).fill('silent') });
+  await assert.rejects(walletOn(quiet).finalize('9'), /stopped answering/);
+  assert.equal(quiet.sent.length, 1);
+});
+
+test('a refusal by the contract stops with the contract\'s own error', async () => {
+  const s = fakeServer({ prepareFails: Array(9).fill('Error(Contract, #15)') });
+  const w = walletOn(s);
+  await assert.rejects(w.vote('9', w.committee[0], true, H('55'), H('55')), /#15.*5 tries/);
+  assert.equal(s.sent.length, 0);
+});
