@@ -18,7 +18,8 @@ h2:focus { outline: none; }
 h3 { font-size: 1rem; letter-spacing: 0; font-weight: 700; }
 p { margin: .7rem 0; max-width: 60ch; }
 
-.stage { background: var(--stage); border-radius: 1.1rem; scroll-margin-top: .5rem; }
+.play { scroll-margin-top: .5rem; }
+.stage { background: var(--stage); border-radius: 1.1rem; }
 .stage svg { display: block; width: 100%; height: auto; max-height: 34svh; }
 .stage text { fill: #e6ebfb; font: 600 13px "Avenir Next", "Segoe UI", system-ui, sans-serif; text-anchor: middle; }
 .stage .rail { stroke: var(--rail); stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; }

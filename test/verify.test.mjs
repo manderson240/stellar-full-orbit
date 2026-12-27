@@ -78,6 +78,7 @@ test('checkLive compares kernel state, work hash and vote counts with each recor
     const changed = async (id) => ({ ...(await getConfig(id)), ...(id === '4' ? change : {}) });
     assert.equal(await checkLive(snaps, { getConfig: changed, getJob }, quiet), 1, JSON.stringify(change));
   }
+  assert.equal(await checkLive(snaps, { getConfig, getJob: async (id) => ({ ...(await getJob(id)), ...(id === '4' ? { workHash: '0x' + 'bb'.repeat(32) } : {}) }) }, quiet), 1, 'work hash alone');
   assert.equal(await checkLive(snaps, reader('Funded', null), quiet), 2);
   assert.equal(await checkLive([{ file: 'f.json', snap: { fixture: true, jobs: snap.jobs } }], reader('Funded', null), quiet), 0, 'a fixture is never read from chain');
 });

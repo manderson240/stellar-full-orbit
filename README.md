@@ -242,7 +242,7 @@ The spec's own section 7 lists four limits.
 | Transaction fixtures | 20 public testnet transactions read from Horizon on 2026-12-15, kept in `test/fixtures/` |
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
-| Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold and vote counts. It does not look up the linked transactions. It is read only and cannot open a job. |
+| Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold and vote counts. It also checks that the steps shown agree with the snapshot on the money, the fingerprint, the votes and the last transaction. It does not look up the linked transactions. It is read only and cannot open a job. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
@@ -312,7 +312,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 124 |
+| Node | `npm test` | 126 |
 
 The Node suite covers the demo page's steps and its check, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -407,18 +407,18 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/member.test.mjs | 94 |
-| test/page.test.mjs | 163 |
+| test/page.test.mjs | 188 |
 | test/record-jobs.test.mjs | 130 |
 | test/record-steps.test.mjs | 46 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
-| test/verify.test.mjs | 147 |
-| web/style.css | 79 |
-| web/page.mjs | 82 |
+| test/verify.test.mjs | 148 |
+| web/style.css | 80 |
+| web/page.mjs | 86 |
 | web/sdk.mjs | 11 |
-| web/story.mjs | 123 |
-| index.html | 65 |
-| total | 5057 |
+| web/story.mjs | 140 |
+| index.html | 66 |
+| total | 5106 |
 
 ## Future roadmap
 

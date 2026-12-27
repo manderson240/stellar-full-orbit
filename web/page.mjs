@@ -10,6 +10,7 @@ const get = async (path) => {
 let data;
 let story;
 let at = 0;
+let checking = false;
 
 function drawStage(scene) {
   const stage = $('stage');
@@ -29,18 +30,20 @@ function show(i) {
   $('other').hidden = !last;
   $('other').textContent = story.paid ? 'Now see a rejected job' : 'See the paid job again';
   drawStage(scene);
-  $('scene').querySelector('h2').focus({ preventScroll: true });
-  if ($('stage').getBoundingClientRect().top < 0) $('stage').scrollIntoView();
+  const heading = $('scene').querySelector('h2');
+  heading.focus({ preventScroll: true });
+  if ([$('stage'), heading].some((el) => el.getBoundingClientRect().top < 0)) $('play').scrollIntoView();
 }
 
+const stepsOf = (jobId) => data.steps.jobs.find((j) => j.jobId === jobId).steps;
+
 function start(jobId) {
-  const steps = data.steps.jobs.find((j) => j.jobId === jobId).steps;
-  story = buildStory({ deployments: data.deployments, job: data.snap.jobs.find((j) => j.jobId === jobId), steps });
+  story = buildStory({ deployments: data.deployments, job: data.snap.jobs.find((j) => j.jobId === jobId), steps: stepsOf(jobId), readOn: data.steps.readOn });
   $('intro').hidden = true;
   $('story').hidden = false;
   $('check').hidden = false;
   $('check-job').textContent = `job ${jobId}, the ${story.paid ? 'paid' : 'rejected'} one,`;
-  $('recorded-on').textContent = new Date(story.recordedOn).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  $('source').textContent = story.source;
   $('result').innerHTML = '';
   show(0);
 }
@@ -53,14 +56,15 @@ function home() {
 }
 
 async function check() {
+  if (checking) return;
+  checking = true;
   const { jobId } = story;
-  $('run-check').disabled = true;
   $('result').innerHTML = '<p>Reading Stellar testnet…</p>';
   const result = await runCheck({
-    snap: data.snap, pinned: data.pinned, jobId,
+    snap: data.snap, pinned: data.pinned, deployments: data.deployments, steps: stepsOf(jobId), jobId,
     openReader: async () => (await import('../src/rpc.mjs')).createReader({ kernel: data.deployments.jobs, evaluator: data.deployments.evaluator }),
   });
-  $('run-check').disabled = false;
+  checking = false;
   if (story.jobId === jobId) $('result').innerHTML = checkHtml(result);
 }
 

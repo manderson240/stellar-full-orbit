@@ -15,7 +15,7 @@
 <main>
 <header><span>Stellar Full Orbit</span><a href="https://github.com/manderson240/stellar-full-orbit">Code on GitHub</a></header>
 
-<div class="play">
+<div class="play" id="play">
 <div class="stage" id="stage" data-coin="buyer">
 <svg viewBox="0 0 360 190" role="img" aria-labelledby="stage-title">
 <title id="stage-title">The money is with the buyer. No reviewer has joined yet.</title>
@@ -49,7 +49,8 @@
 
 <section id="check" class="below" hidden>
 <h2>Check it against testnet yourself</h2>
-<p>The steps show a copy I recorded on <span id="recorded-on"></span>. This button reads <span id="check-job"></span> from Stellar testnet and compares its state, the fingerprint, the number of reviewers, the votes needed and both vote counts.</p>
+<p>The steps show a recorded copy. <span id="source"></span></p>
+<p>This button reads <span id="check-job"></span> from Stellar testnet and compares its state, the fingerprint, the number of reviewers, the votes needed and both vote counts.</p>
 <button id="run-check" class="quiet">Compare with testnet now</button>
 <div id="result" role="status"></div>
 <p class="note">It does not look up the linked transactions. Open those on the explorer.</p>

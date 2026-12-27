@@ -16,14 +16,15 @@ const pinned = read('docs/snapshot/testnet.json.keccak256').trim();
 const steps = json('docs/steps.json');
 const jobs = json('docs/jobs.json').jobs;
 const jobOf = (id) => recorded.jobs.find((j) => j.jobId === id);
-const storyOf = (id) => buildStory({ deployments, job: jobOf(id), steps: steps.jobs.find((s) => s.jobId === id).steps });
+const stepsOf = (id) => steps.jobs.find((s) => s.jobId === id).steps;
+const storyOf = (id) => buildStory({ deployments, job: jobOf(id), steps: stepsOf(id), readOn: steps.readOn });
 
 /** What testnet answers for a job when nothing changed. */
 const honest = (j) => ({
   getJob: async () => ({ state: j.outcome === 'completed' ? 'Completed' : 'Rejected', workHash: j.workHash }),
   getConfig: async () => ({ committee: Array(j.committeeSize).fill('G'), threshold: j.threshold, approvals: j.approvals, rejections: j.rejections }),
 });
-const check = (over = {}) => runCheck({ snap: recorded, pinned, jobId: '2', openReader: async () => honest(jobOf('2')), timeoutMs: 1000, ...over });
+const check = (over = {}) => runCheck({ snap: recorded, pinned, deployments, steps: stepsOf(over.jobId ?? '2'), jobId: '2', openReader: async () => honest(jobOf('2')), timeoutMs: 1000, ...over });
 
 test('first screen: it says what the product does and offers exactly one button', () => {
   const intro = page.match(/<section id="intro"[\s\S]*?<\/section>/)[0];
@@ -95,7 +96,8 @@ test('check: a tampered snapshot is a mismatch, even when its hash file was rewr
   assert.equal(one.verdict, 'mismatch');
   assert.match(one.problems.join(), /a field was changed/);
   const both = await check({ snap: forged, pinned: deliverableOf(forged) });
-  assert.equal(both.problems.length, 0);
+  assert.equal(both.problems.length, 1);
+  assert.match(both.problems[0], /^steps, votes: 2 yes, 0 no is not the recorded 3 yes, 0 no$/);
   assert.equal(both.verdict, 'mismatch');
   assert.deepEqual(both.rows.filter((r) => !r.ok).map((r) => r.field), ['approvals']);
   assert.match(checkHtml(both), /does not match/i);
@@ -120,6 +122,29 @@ test('check: a tampered snapshot is still reported when testnet cannot be read',
   const r = await check({ snap: forged, openReader: async () => { throw new Error('down'); } });
   assert.equal(r.verdict, 'mismatch');
   assert.match(checkHtml(r), /could not read stellar testnet/i);
+});
+
+test('check: steps that disagree with the recorded job are a mismatch, and the honest steps are not', async () => {
+  const edits = {
+    'the money': (l) => { l.at(-1).transfers[0].stroops = '90000000'; },
+    'who was paid': (l) => { l.at(-1).transfers[0].to = deployments.buyer; },
+    'the fingerprint': (l) => { l.find((s) => s.fn === 'submit').workHash = '0x' + 'ab'.repeat(32); },
+    'a vote': (l) => { l.find((s) => s.fn === 'vote').approve = false; },
+    'the last transaction': (l) => { l.at(-1).tx = 'ab'.repeat(32); },
+  };
+  for (const [name, edit] of Object.entries(edits)) {
+    const list = structuredClone(stepsOf('2'));
+    edit(list);
+    const r = await check({ steps: list });
+    assert.equal(r.verdict, 'mismatch', name);
+    assert.equal(r.problems.length, 1, name);
+  }
+});
+
+test('the page tells when the job ran apart from when I read its transactions', () => {
+  assert.equal(storyOf('2').source, 'The job ran on 15 December 2026. I read its transactions from Horizon on 27 December 2026.');
+  const other = buildStory({ deployments, job: jobOf('2'), steps: stepsOf('2'), readOn: '1999-01-02' });
+  assert.match(other.source, /ran on 15 December 2026\. .* on 2 January 1999\./);
 });
 
 test('text from the data files is escaped', () => {

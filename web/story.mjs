@@ -9,10 +9,11 @@ const SEAT = ['First reviewer', 'Second reviewer', 'Third reviewer'];
 const short = (id) => `${id.slice(0, 4)}…${id.slice(-4)}`;
 const print = (hash) => `${hash.slice(0, 6)}…${hash.slice(-4)}`;
 const xlm = (stroops) => `${Number(stroops) / 1e7} XLM`;
+const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const clock = (iso) => `${iso.slice(11, 19)} UTC`;
 
-/** @param {{deployments:object, job:object, steps:object[]}} o job is one row of docs/snapshot/testnet.json, steps one entry of docs/steps.json */
-export function buildStory({ deployments: d, job, steps }) {
+/** @param {{deployments:object, job:object, steps:object[]}} o job is one row of docs/snapshot/testnet.json, steps and readOn come from docs/steps.json */
+export function buildStory({ deployments: d, job, steps, readOn }) {
   const only = (fn) => steps.filter((s) => s.fn === fn);
   const [[open], [agreed], accepts, [submit], votes, [end]] = ['open', 'approve_committee', 'accept', 'submit', 'vote', 'finalize'].map(only);
   const seatOf = (s) => d.committee.indexOf(s.by);
@@ -44,7 +45,7 @@ export function buildStory({ deployments: d, job, steps }) {
     {
       title: paid ? 'The seller hands in the answer' : 'The seller hands in a wrong answer',
       text: paid
-        ? 'Only a fingerprint of the answer goes on chain. The answer itself is below, from the recorded copy.'
+        ? 'Only a fingerprint of the answer goes on chain. Three of the answer’s fields are below.'
         : `I made this one wrong on purpose. The seller says the fee was ${m.fee_charged} stroop, and the transaction it describes shows another number.`,
       facts: [['Did it succeed?', m.successful ? 'Yes' : 'No'], ['Ledger', String(m.ledger)], ['Fee', `${m.fee_charged} ${m.fee_charged === '1' ? 'stroop' : 'stroops'}`], ['Fingerprint on chain', print(submit.workHash)]],
       txs: [link('Answer handed in', submit)],
@@ -68,7 +69,23 @@ export function buildStory({ deployments: d, job, steps }) {
       coin: paid ? 'seller' : 'buyer', seats: voted,
     },
   ];
-  return { jobId: job.jobId, paid, recordedOn: open.at.slice(0, 10), scenes };
+  const source = `The job ran on ${day(open.at)}. I read its transactions from Horizon on ${day(readOn)}.`;
+  return { jobId: job.jobId, paid, source, scenes };
+}
+
+/** The steps come from Horizon and the snapshot from the contracts, so the two must tell the same story. */
+function stepProblems({ steps, job, deployments: d }) {
+  const votes = (approve) => steps.filter((s) => s.fn === 'vote' && s.approve === approve).length;
+  const moved = (s) => (s.transfers ?? []).map((t) => `${t.stroops} from ${t.from} to ${t.to}`).join();
+  const [open, submit, end] = ['open', 'submit', 'finalize'].map((fn) => steps.find((s) => s.fn === fn));
+  const winner = job.outcome === 'completed' ? d.payTo : d.buyer;
+  return [
+    ['money locked', moved(open), `${d.amount} from ${d.buyer} to ${d.jobs}`],
+    ['fingerprint', submit.workHash, job.workHash],
+    ['votes', `${votes(true)} yes, ${votes(false)} no`, `${job.approvals} yes, ${job.rejections} no`],
+    ['money moved', moved(end), `${d.amount} from ${d.jobs} to ${winner}`],
+    ['last transaction', end.tx, job.settleTx],
+  ].filter(([, shown, recorded]) => shown !== recorded).map(([what, shown, recorded]) => `steps, ${what}: ${shown} is not the recorded ${recorded}`);
 }
 
 const within = (promise, ms) => {
@@ -78,12 +95,12 @@ const within = (promise, ms) => {
 };
 
 /**
- * The same checks `npm run verify` makes, for one job. `openReader` loads the chain reader on demand.
+ * The same checks `npm run verify` makes, for one job, and that the steps shown agree with it. `openReader` loads the chain reader on demand.
  * verdict: match, mismatch (recorded copy or chain disagrees), unreachable (nothing was compared).
  */
-export async function runCheck({ snap, pinned, jobId, openReader, timeoutMs = 20000 }) {
+export async function runCheck({ snap, pinned, deployments, steps, jobId, openReader, timeoutMs = 20000 }) {
   const at = snap.jobs.findIndex((j) => j.jobId === jobId);
-  const problems = [...hashProblems(snap, pinned), ...verifySnapshot(snap)[at].problems];
+  const problems = [...hashProblems(snap, pinned), ...verifySnapshot(snap)[at].problems, ...stepProblems({ steps, job: snap.jobs[at], deployments })];
   let rows = [];
   let error = null;
   try {
