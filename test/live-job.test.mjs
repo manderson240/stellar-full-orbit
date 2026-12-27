@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openJob, castVote, settle, PRICE } from '../src/live-job.mjs';
-import { runTry, parseArgs } from '../src/try.mjs';
+import { askYesNo, runTry, parseArgs } from '../src/try.mjs';
 import { deliverableOf } from '../src/deliverable.mjs';
 import { keccak256, toHex } from '../src/keccak.mjs';
 import { FakeChain, fixtureTxs, acct } from './helpers.mjs';
@@ -45,6 +45,8 @@ test('an honest answer: the redone work matches, two yes votes pay the seller', 
   assert.equal(end.fees, String((job.txs.length - 1) * 100));
   assert.deepEqual(said, job.txs.map((t) => t.label));
   assert.deepEqual(chain.votes.map((v) => v.deliverable), [job.workHash, job.workHash]);
+  assert.deepEqual(chain.votes.map((v) => v.m), o.wallet.committee.slice(0, 2));
+  assert.deepEqual(chain.log.slice(0, 6), ['open', 'approveCommittee', ...o.wallet.committee.map((m) => `accept ${m}`), 'submit']);
 });
 
 test('a changed answer: the fingerprints differ, two no votes refund the buyer', async () => {
@@ -100,5 +102,27 @@ test('npm run try: prints each transaction, the difference and the result', asyn
 test('npm run try: options', () => {
   assert.deepEqual(parseArgs([]), { honest: null, votes: null });
   assert.deepEqual(parseArgs(['--seller', 'wrong', '--votes', 'no,no']), { honest: false, votes: [false, false] });
-  for (const bad of [['--seller', 'x'], ['--votes', 'yes'], ['--votes'], ['--x', 'y']]) assert.match(parseArgs(bad).error, /usage/);
+  for (const bad of [['--seller', 'x'], ['--votes', 'yes'], ['--votes', 'yes,no'], ['--votes'], ['--x', 'y']]) assert.match(parseArgs(bad).error, /usage/);
+});
+
+test('npm run try: only a clear yes or no counts as an answer', async () => {
+  const typed = ['', 'x', 'yse', ' Y '];
+  assert.equal(await askYesNo(async () => typed.shift(), 'pay?'), true);
+  assert.equal(typed.length, 0);
+  assert.equal(await askYesNo(async () => 'no', 'pay?'), false);
+});
+
+test('one failed read does not end the job, and a payout is shown even when its end state cannot be read', async () => {
+  const { chain, o } = setUp();
+  for (const fn of ['now', 'getConfig']) {
+    const real = chain[fn].bind(chain);
+    let first = true;
+    chain[fn] = async (...a) => { if (first) { first = false; throw new Error('429'); } return real(...a); };
+  }
+  const job = await openJob({ ...o, honest: true });
+  for (const approve of [true, true]) await castVote({ ...o, job, approve });
+  chain.getJob = async () => { throw new Error('down'); };
+  const said = [];
+  await assert.rejects(settle({ ...o, job, say: (s) => said.push(s) }), /the money moved in transaction finalize-tx/);
+  assert.deepEqual(said, [{ label: 'The seller is paid', txHash: 'finalize-tx' }]);
 });

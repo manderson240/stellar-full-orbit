@@ -14,6 +14,8 @@ import { createWallet } from './wallet.mjs';
 
 const EXPLORER = 'https://testnet.steexp.com/tx/';
 
+const USAGE = 'usage: npm run try -- [--seller honest|wrong] [--votes yes,no,yes]';
+
 /** The two options, or an error text. */
 export function parseArgs(argv) {
   const o = { honest: null, votes: null };
@@ -21,9 +23,19 @@ export function parseArgs(argv) {
     const [k, v] = [argv[i], argv[i + 1]];
     if (k === '--seller' && ['honest', 'wrong'].includes(v)) o.honest = v === 'honest';
     else if (k === '--votes' && /^(yes|no)(,(yes|no)){1,2}$/.test(v ?? '')) o.votes = v.split(',').map((x) => x === 'yes');
-    else return { error: 'usage: npm run try -- [--seller honest|wrong] [--votes yes,no,yes]' };
+    else return { error: USAGE };
   }
+  if (o.votes?.length === 2 && o.votes[0] !== o.votes[1]) return { error: `${USAGE}\nOne yes and one no leave the job open, so name the third vote too.` };
   return o;
+}
+
+/** Asks until the answer is a clear yes or no, because a vote cannot be taken back. */
+export async function askYesNo(ask, question) {
+  for (;;) {
+    const a = (await ask(`${question} [y/n] `)).trim();
+    if (/^(y|yes)$/i.test(a)) return true;
+    if (/^(n|no)$/i.test(a)) return false;
+  }
 }
 
 export async function runTry({ wallet, reader, readTx = fetchTx, honest, vote, log = console.log, sleep }) {
@@ -45,13 +57,12 @@ async function main(argv = process.argv.slice(2)) {
   const o = parseArgs(argv);
   if (o.error) { console.error(o.error); return 2; }
   const d = JSON.parse(readFileSync(new URL('../docs/deployments.json', import.meta.url), 'utf8'));
-  const server = new rpc.Server(RPC_URL);
+  const server = new rpc.Server(RPC_URL, { timeout: 15000 });
   const asker = o.honest === null || o.votes === null ? createInterface({ input: process.stdin, output: process.stdout }) : null;
-  const yes = async (q) => /^y/i.test(await asker.question(`${q} [y/n] `));
+  const yes = (q) => askYesNo((text) => asker.question(text), q);
   try {
     const honest = o.honest ?? (await yes('Should the seller tell the truth?'));
-    // A split of the first two votes needs a third. With --votes and only two given, the first one decides.
-    const vote = async (i) => (o.votes ? o.votes[i] ?? o.votes[0] : yes(`Reviewer ${i + 1}, pay the seller?`));
+    const vote = async (i) => (o.votes ? o.votes[i] : yes(`Reviewer ${i + 1}, pay the seller?`));
     await runTry({
       wallet: createWallet({ server, kernel: d.jobs, evaluator: d.evaluator, router: d.router }),
       reader: createReader({ server, kernel: d.jobs, evaluator: d.evaluator }), honest, vote,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createLive, liveView } from '../web/live.mjs';
+import { createLive, liveView, mountLive } from '../web/live.mjs';
 import { FakeChain, fixtureTxs, acct } from './helpers.mjs';
 
 const TX = fixtureTxs.find((t) => t.fee_charged !== '1');
@@ -17,7 +17,7 @@ function setUp({ over = {}, connect } = {}) {
   const seen = [];
   const tools = { wallet, reader: chain, fetchTx: async (_s, h) => (h === TX.hash ? TX : { fee_charged: '100' }), sleep: async () => {} };
   const live = createLive({ connect: connect ?? (async () => tools), paint: (s) => seen.push({ phase: s.phase, ...liveView(s) }) });
-  return { chain, live, seen, last: () => seen.at(-1) };
+  return { chain, live, seen, tools, last: () => seen.at(-1) };
 }
 
 test('an honest job on the page: matching table, two yes votes, the seller is paid', async () => {
@@ -66,10 +66,57 @@ test('when testnet refuses, the page says so and offers a new start', async () =
   const sdk = setUp({ connect: async () => { throw new Error('no sdk'); } });
   await sdk.live.start(true);
   assert.equal(sdk.last().phase, 'failed');
+  assert.match(sdk.last().now, /could not load its Stellar code .* Reload/);
+  assert.equal(sdk.last().canStart, false);
   const vote = setUp({ over: { vote: async () => { throw new Error('late'); } } });
   await vote.live.start(true);
   await vote.live.vote(true);
   assert.equal(vote.last().phase, 'failed');
   await vote.live.start(true);
   assert.equal(vote.last().phase, 'voting');
+});
+
+test('a step of a stopped job that lands late is not listed under the next job', async () => {
+  const late = [];
+  let first = true;
+  const { live, last, tools } = setUp();
+  const real = tools.wallet.accept;
+  tools.wallet.accept = (id, m) => {
+    if (!first) return real(id, m);
+    if (m === acct(22)) return Promise.reject(new Error('refused'));
+    return new Promise((r) => late.push(() => r({ txHash: 'f'.repeat(64) })));
+  };
+  await live.start(true);
+  first = false;
+  await live.start(true);
+  late.forEach((go) => go());
+  await new Promise((r) => setImmediate(r));
+  assert.equal(last().phase, 'voting');
+  assert.doesNotMatch(last().txs, /f{64}/);
+});
+
+test('the buttons: start is enabled, vote buttons appear in turn, Yes pays and No refunds, the list only grows', async () => {
+  for (const [press, words] of [['live-yes', /seller got/], ['live-no', /buyer got/]]) {
+    const { chain, tools } = setUp();
+    const made = {};
+    let focused = 0;
+    let rebuilt = 0;
+    const el = (id) => {
+      let html = '';
+      return { hidden: id === 'live-votes', disabled: true, focus() { focused += 1; }, insertAdjacentHTML(_w, h) { html += h; }, get innerHTML() { return html; }, set innerHTML(v) { if (id === 'live-txs' && html) rebuilt += 1; html = v; } };
+    };
+    const $ = (id) => (made[id] ??= el(id));
+    mountLive({ $, connect: async () => tools });
+    assert.deepEqual([$('live-honest').disabled, $('live-wrong').disabled], [false, false]);
+    await $(press === 'live-yes' ? 'live-honest' : 'live-wrong').onclick();
+    assert.deepEqual([$('live-start').hidden, $('live-votes').hidden], [true, false]);
+    assert.match($('live-work').innerHTML, press === 'live-yes' ? /fingerprints match/ : /fingerprints differ/);
+    await $(press).onclick();
+    await $(press).onclick();
+    assert.deepEqual(chain.votes.map((v) => v.approve), Array(2).fill(press === 'live-yes'));
+    assert.match($('live-now').textContent, words);
+    assert.deepEqual([$('live-start').hidden, $('live-votes').hidden], [false, true]);
+    assert.equal($('live-txs').innerHTML.match(/<li>/g).length, 10);
+    assert.deepEqual([focused, rebuilt], [3, 0]); // one start and two votes
+  }
 });

@@ -8,15 +8,15 @@ import { tally } from './compare.mjs';
 
 export const PRICE = '1000000000'; // 100 XLM in stroops
 export const THRESHOLD = 2;
-const VOTE_WINDOW = 3600;
-const EXPIRES_IN = 7200;
+const VOTE_WINDOW = 86400; // a day, so a visitor who walks away and comes back can still vote
+const EXPIRES_IN = 172800;
 const ZERO = '0x' + '00'.repeat(32);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Reads until `good` accepts the answer. Horizon and the RPC can trail the ledger by a few seconds. */
-async function until(read, good, what, sleep) {
+async function until(read, good, what, sleep, tries = 20) {
   let last = 'no answer';
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < tries; i++) {
     try {
       const got = await read();
       if (good(got)) return got;
@@ -43,7 +43,7 @@ export async function openJob({ wallet, reader, fetchTx, honest, say = () => {},
   const spec = specBytes({ policy: POLICY, network: NETWORK, tx_hash: made.txHash, source: SOURCE_ALLOWLIST[0] });
   const specHash = toHex(keccak256(spec));
   const job = await wallet.open({
-    client: wallet.buyer, provider: wallet.seller, budget: PRICE, expiresAt: (await reader.now()) + EXPIRES_IN,
+    client: wallet.buyer, provider: wallet.seller, budget: PRICE, expiresAt: (await until(() => reader.now(), Boolean, 'the ledger time', sleep)) + EXPIRES_IN,
     taskHash: keccakHex(`task:${made.txHash}`), specUri: `${SOURCE_ALLOWLIST[0]}/transactions/${made.txHash}`,
     spec, specHash, committee: wallet.committee, threshold: THRESHOLD, voteWindow: VOTE_WINDOW,
   });
@@ -59,7 +59,7 @@ export async function openJob({ wallet, reader, fetchTx, honest, say = () => {},
 
   // From here on it is the reviewers' side: the request and the seller's fingerprint are read back from the chain.
   const held = await until(() => reader.getJob(jobId), (j) => j.state === 'Submitted', `job ${jobId}`, sleep);
-  const cfg = await reader.getConfig(jobId);
+  const cfg = await until(() => reader.getConfig(jobId), Boolean, `job ${jobId}`, sleep);
   const asked = parseSpec(cfg.spec);
   const again = explainTx(asked, cfg.specHash, await readTx(asked));
   return { jobId, budget: held.budget, answer, again, workHash: held.workHash, redone: deliverableOf(again), txs, votes: [] };
@@ -80,13 +80,14 @@ export async function castVote({ wallet, job, approve, say = () => {} }) {
 /** Triggers the payout or the refund, then reads from the chain how the job ended and what the fees were. */
 export async function settle({ wallet, reader, fetchTx, job, say = () => {}, sleep = pause }) {
   const { txHash } = await wallet.finalize(job.jobId);
-  const end = await until(() => reader.getJob(job.jobId), (j) => j.state === 'Completed' || j.state === 'Rejected', `job ${job.jobId}`, sleep);
-  const paid = end.state === 'Completed';
-  const step = { label: paid ? 'The seller is paid' : 'The buyer is refunded', txHash };
+  // The money has moved at this point, so the link is shown before anything else can go wrong.
+  const step = { label: job.votes.filter(Boolean).length >= THRESHOLD ? 'The seller is paid' : 'The buyer is refunded', txHash };
   job.txs.push(step);
   say(step);
+  const end = await until(() => reader.getJob(job.jobId), (j) => j.state === 'Completed' || j.state === 'Rejected', `the money moved in transaction ${txHash}, but the end state`, sleep);
+  const paid = end.state === 'Completed';
   // Fees are a detail at the end, so a slow Horizon leaves them out instead of failing the job.
-  const fees = await Promise.all(job.txs.slice(1).map((t) => until(() => fetchTx(SOURCE_ALLOWLIST[0], t.txHash), Boolean, 'fee', sleep)))
+  const fees = await Promise.all(job.txs.slice(1).map((t) => until(() => fetchTx(SOURCE_ALLOWLIST[0], t.txHash), Boolean, 'fee', sleep, 3)))
     .then((list) => String(list.reduce((sum, t) => sum + BigInt(t.fee_charged), 0n)), () => null);
   return { state: end.state, paid, budget: end.budget, txHash, fees };
 }

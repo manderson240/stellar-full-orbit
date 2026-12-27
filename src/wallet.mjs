@@ -28,7 +28,7 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
 
   /** The answer for one sent transaction, or null once the ledger clock says it can no longer land. */
   async function landed(txHash, maxTime) {
-    for (let silent = 0; silent < 30;) {
+    for (let i = 0, silent = 0; i < 180 && silent < 30; i++) {
       try {
         const got = await server.getTransaction(txHash);
         if (got.status !== 'NOT_FOUND') return got;
@@ -86,7 +86,7 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
       // The SDK looks the funding up once, at once, so it can report a miss for money that did arrive. What counts is whether the buyer can pay.
       const refused = await server.fundAddress(buyer.publicKey()).then(() => null, (e) => e);
       const accounts = [seller, ...reviewers].map((k) => Operation.createAccount({ destination: k.publicKey(), startingBalance }));
-      return send(buyer, accounts, { contractCall: false }).catch((e) => { throw refused ? new WalletError(`the testnet faucet gave no money: ${refused.message}`) : e; });
+      return send(buyer, accounts, { contractCall: false }).catch((e) => { throw refused && /account not found/i.test(e.message) ? new WalletError(`the testnet faucet gave no money: ${refused.message}`) : e; });
     },
     async open({ client, provider, budget, expiresAt, taskHash, specUri, spec, specHash, committee, threshold, voteWindow }) {
       const r = await call(signer(client), router, 'open', [

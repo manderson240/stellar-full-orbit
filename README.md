@@ -245,7 +245,7 @@ The spec's own section 7 lists four limits.
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
 | Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold, vote counts, amount, buyer and seller. The last three are recorded in `docs/deployments.json`, not in the snapshot. It also checks `docs/steps.json` against its hash file, which is not a signature either, against the snapshot on the fingerprint, the votes and the last transaction, and against `docs/deployments.json` on the money. It does not look up the linked transactions. These two parts are read only. |
-| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts, the testnet faucet fills them, and the job is to summarise the transaction that made them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. **It has not run against testnet yet.** |
+| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. **It has not run against testnet yet.** |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
@@ -315,7 +315,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 151 |
+| Node | `npm test` | 157 |
 
 The Node suite covers the demo page's steps, its check and the job a visitor runs, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -389,7 +389,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/horizon.mjs | 10 |
 | src/jcs.mjs | 22 |
 | src/keccak.mjs | 90 |
-| src/live-job.mjs | 92 |
+| src/live-job.mjs | 93 |
 | src/loc.mjs | 25 |
 | src/member.mjs | 85 |
 | src/policy.mjs | 54 |
@@ -401,7 +401,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/serve.mjs | 45 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
-| src/try.mjs | 68 |
+| src/try.mjs | 79 |
 | src/verify.mjs | 83 |
 | src/wallet.mjs | 105 |
 | test/adapters.test.mjs | 252 |
@@ -412,8 +412,8 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/helpers.mjs | 99 |
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
-| test/live-job.test.mjs | 104 |
-| test/live-page.test.mjs | 75 |
+| test/live-job.test.mjs | 128 |
+| test/live-page.test.mjs | 122 |
 | test/member.test.mjs | 94 |
 | test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
@@ -421,14 +421,14 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 155 |
-| test/wallet.test.mjs | 119 |
+| test/wallet.test.mjs | 140 |
 | web/style.css | 84 |
-| web/live.mjs | 72 |
-| web/page.mjs | 114 |
+| web/live.mjs | 108 |
+| web/page.mjs | 99 |
 | web/sdk.mjs | 11 |
 | web/story.mjs | 157 |
 | index.html | 78 |
-| total | 5903 |
+| total | 6028 |
 
 ## Future roadmap
 

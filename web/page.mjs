@@ -1,4 +1,4 @@
-import { createLive, liveView } from './live.mjs';
+import { mountLive } from './live.mjs';
 import { buildStory, checkHtml, runCheck, sceneHtml } from './story.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -76,19 +76,8 @@ async function connect() {
   const [{ rpc }, { createReader, RPC_URL }, { createWallet }, { fetchTx }] = await Promise.all([
     import('@stellar/stellar-sdk'), import('../src/rpc.mjs'), import('../src/wallet.mjs'), import('../src/horizon.mjs')]);
   const { jobs: kernel, evaluator, router } = data.deployments;
-  const server = new rpc.Server(RPC_URL);
+  const server = new rpc.Server(RPC_URL, { timeout: 15000 });
   return { wallet: createWallet({ server, kernel, evaluator, router }), reader: createReader({ server, kernel, evaluator }), fetchTx };
-}
-
-function paintLive(state) {
-  const v = liveView(state);
-  // A pressed button is about to disappear, so keyboard focus moves to the line that says what happens next.
-  if (['opening', 'sending'].includes(state.phase) && !($('live-start').hidden && $('live-votes').hidden)) $('live-now').focus({ preventScroll: true });
-  $('live-now').textContent = v.now;
-  $('live-start').hidden = !v.canStart;
-  $('live-votes').hidden = !v.canVote;
-  $('live-ask').textContent = v.ask;
-  for (const part of ['txs', 'work', 'end']) $(`live-${part}`).innerHTML = v[part];
 }
 
 try {
@@ -102,12 +91,8 @@ try {
   $('back').onclick = () => (at === 0 ? home() : show(at - 1));
   $('other').onclick = () => start(story.paid ? '3' : '2');
   $('run-check').onclick = check;
-  const live = createLive({ connect, paint: paintLive });
-  $('live-honest').onclick = () => live.start(true);
-  $('live-wrong').onclick = () => live.start(false);
-  $('live-yes').onclick = () => live.vote(true);
-  $('live-no').onclick = () => live.vote(false);
-  for (const id of ['start', 'live-honest', 'live-wrong']) $(id).disabled = false;
+  mountLive({ $, connect });
+  $('start').disabled = false;
 } catch (e) {
   $('load-error').hidden = false;
   $('load-error').textContent = `The recorded job did not load (${e.message}). Reload the page, or read the same facts in the README on GitHub.`;

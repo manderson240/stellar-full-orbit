@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Account, Networks, StrKey, TransactionBuilder, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
+import { Account, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
 import { createWallet } from '../src/wallet.mjs';
 import { fromHex, toHex } from '../src/keccak.mjs';
 import { ctr } from './helpers.mjs';
@@ -37,6 +37,7 @@ const decoded = (tx) => {
   const { contractAddress, functionName, args } = tx.operations[0].func.invokeContract;
   return { by: tx.source, contract: StrKey.encodeContract(contractAddress.contractId?.value ?? contractAddress.value.value ?? contractAddress.value), fn: functionName.toString(), args: args.map(scValToNative) };
 };
+const sigOf = (tx) => { const s = tx.signatures[0].signature; return s?.value ?? (typeof s === 'function' ? tx.signatures[0].signature() : s); };
 const openArgs = (w) => ({ client: w.buyer, provider: w.seller, budget: '1000000000', expiresAt: 99, taskHash: H('11'), specUri: 'https://x.example/s', spec: new Uint8Array([123, 125]), specHash: H('22'), committee: w.committee, threshold: 2, voteWindow: 3600 });
 
 test('hex goes both ways', () => {
@@ -79,6 +80,7 @@ test('each call goes to the right contract, signed by the party it belongs to, f
   for (const tx of s.sent) {
     assert.equal(tx.networkPassphrase, Networks.TESTNET);
     assert.equal(tx.signatures.length, 1);
+    assert.ok(Keypair.fromPublicKey(tx.source).verify(tx.hash(), sigOf(tx)), 'signed by the account that sends it');
     assert.equal(Number(tx.timeBounds.maxTime), LEDGER + 60); // from the ledger clock, not this computer's
   }
   await assert.rejects(w.accept('9', ctr(4)), /no key/);
@@ -116,4 +118,23 @@ test('a refusal by the contract stops with the contract\'s own error', async () 
   const w = walletOn(s);
   await assert.rejects(w.vote('9', w.committee[0], true, H('55'), H('55')), /#15.*5 tries/);
   assert.equal(s.sent.length, 0);
+});
+
+test('a node that never moves on is given up, instead of being asked for ever', async () => {
+  const s = fakeServer();
+  let asked = 0;
+  s.getTransaction = async () => { asked += 1; return { status: 'NOT_FOUND', latestLedgerCloseTime: LEDGER }; };
+  await assert.rejects(walletOn(s).finalize('9'), /is unknown/);
+  assert.equal(asked, 180);
+  assert.equal(s.sent.length, 1);
+});
+
+test('the faucet: a miss for money that arrived is fine, no money is said plainly, another fault keeps its own name', async () => {
+  const miss = async () => { throw new Error('transaction status NOT_FOUND'); };
+  const arrived = Object.assign(fakeServer({ returns: null }), { fundAddress: miss });
+  assert.match((await walletOn(arrived).fund()).txHash, /^[0-9a-f]{64}$/);
+  const empty = Object.assign(fakeServer(), { fundAddress: miss, getAccount: async () => { throw new Error('Account not found: G'); } });
+  await assert.rejects(walletOn(empty).fund(), /faucet gave no money: transaction status NOT_FOUND/);
+  const down = Object.assign(fakeServer(), { fundAddress: miss, getAccount: async () => { throw new Error('socket closed'); } });
+  await assert.rejects(walletOn(down).fund(), /^WalletError: socket closed/);
 });
