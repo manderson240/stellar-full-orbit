@@ -215,7 +215,7 @@ test('while it opens, the status line counts the steps, and only waiting shows a
 
 test('the result and the errors are placed where the vote buttons were: after the table, before the start buttons', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const at = ['live-work', 'live-stage', 'live-now', 'live-end', 'live-votes', 'live-retry', 'live-start', 'live-txs'].map((id) => page.indexOf(`id="${id}"`));
+  const at = ['live-work', 'live-now', 'live-end', 'live-votes', 'live-retry', 'live-stage', 'live-start', 'live-txs'].map((id) => page.indexOf(`id="${id}"`));
   assert.ok(at.every((x) => x > 0));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
 });

@@ -228,7 +228,7 @@
     {
       "jobId": "15",
       "code": "214dc2d",
-      "startedFrom": "demo page in headless Chrome, served locally, filmed for the demo video",
+      "startedFrom": "demo page in headless Chrome, served locally, filmed for an earlier version of the demo video",
       "seller": "wrong",
       "votes": [
         "no",
@@ -277,6 +277,61 @@
         {
           "step": "The buyer is refunded",
           "txHash": "271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a"
+        }
+      ]
+    },
+    {
+      "jobId": "22",
+      "code": "c18ad05",
+      "startedFrom": "demo page in headless Chrome, served locally, filmed for the demo video",
+      "seller": "wrong",
+      "votes": [
+        "no",
+        "no"
+      ],
+      "kernelState": "Rejected",
+      "amountXlm": "100",
+      "contractFeesXlm": "0.4060613",
+      "transactions": [
+        {
+          "step": "Accounts made and filled",
+          "txHash": "d2da2e650db61b05f16e95a6eac9326857084771e4edd20af1fc7f94d6980855"
+        },
+        {
+          "step": "Buyer opens the job and locks the money",
+          "txHash": "ba6fcd4b5151ab20c0413eaff333466be2ad0c1c7c44377141e9e60cd0dc129b"
+        },
+        {
+          "step": "Seller approves the reviewers",
+          "txHash": "e59e086210082806db9b60ee7f849e0379c195a3e03ba2fb824bd45a11e87e48"
+        },
+        {
+          "step": "Reviewer 1 joins",
+          "txHash": "e49140ff40d0ec837b6c295335c7d153a3ca030b1371f10bf7c72ac5d67bab89"
+        },
+        {
+          "step": "Reviewer 2 joins",
+          "txHash": "d5c4ee59697c79aa83e582cfa546b83ba7aa3d0c09729fb9da023cba3fee7756"
+        },
+        {
+          "step": "Reviewer 3 joins",
+          "txHash": "b6b57ca334619b2938ec1c6eef6624c78941b6662b3e26c8a4e6df238bee6bcd"
+        },
+        {
+          "step": "Seller hands in the answer",
+          "txHash": "352df3e2dbda3ab273582d4c6787e0e988c338f6f459c04c2f05b18b4c704ffd"
+        },
+        {
+          "step": "Reviewer 1 votes no",
+          "txHash": "2accfa1ab703bb2d871041126e41fa08968bd8b171d2bb9788c46d270cc7ac3c"
+        },
+        {
+          "step": "Reviewer 2 votes no",
+          "txHash": "25998c4ac92fb3d3f4b4ea7f7d5fc4b030c5fa41de1ac5ed1a6b4e307c3b0d3f"
+        },
+        {
+          "step": "The buyer is refunded",
+          "txHash": "9f30f0803a340033b3c4eda546749333164c8d221425236b460b52b5ab3c48cb"
         }
       ]
     }
