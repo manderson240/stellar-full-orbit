@@ -3,7 +3,7 @@ import { compareJob, hashProblems, verifySnapshot } from '../src/compare.mjs';
 // The recorded data turned into the scenes the page shows, and the live check. No DOM in here, so
 // Node tests cover all of it. page.mjs only puts the results on the screen.
 
-export const EXPLORER = 'https://stellar.expert/explorer/testnet/tx/';
+export const EXPLORER = 'https://testnet.steexp.com/tx/';
 
 const SEAT = ['First reviewer', 'Second reviewer', 'Third reviewer'];
 const short = (id) => `${id.slice(0, 4)}…${id.slice(-4)}`;

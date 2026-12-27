@@ -14,8 +14,8 @@ npm ci && npm run demo
 
 It replays five recorded testnet jobs, each with a different ending, and compares each one's state, work hash and vote counts with the live chain. Look for `RESULT: 5 recorded jobs checked` and then five `live job` lines that end in `matches`. If testnet cannot be reached, `npm run demo -- --offline` checks the recorded copy alone.
 
-- **A paid job:** [opened](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
-- **A rejected job:** [refunded to the buyer](https://stellar.expert/explorer/testnet/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) after two reviewers voted no.
+- **A paid job:** [opened](https://testnet.steexp.com/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://testnet.steexp.com/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
+- **A rejected job:** [refunded to the buyer](https://testnet.steexp.com/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) after two reviewers voted no.
 - **What is not done yet:** no users, no audit and testnet only. I ran every side of these jobs myself, reviewers included. See Limits.
 
 The page is static files in this repository. To open it from a clone, run `python3 -m http.server 8000` in the folder and go to `http://localhost:8000`.
@@ -61,19 +61,19 @@ Deployed on Stellar testnet on 2026-12-15. A k-of-n committee decides on chain w
 
 | Contract | Id |
 | --- | --- |
-| Kernel (stellar-8183) | [CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS](https://stellar.expert/explorer/testnet/contract/CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS) |
-| Evaluator (committee) | [CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS](https://stellar.expert/explorer/testnet/contract/CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS) |
-| Router (one signature open) | [CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2](https://stellar.expert/explorer/testnet/contract/CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2) |
+| Kernel (stellar-8183) | [CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS](https://testnet.steexp.com/contract/CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS) |
+| Evaluator (committee) | [CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS](https://testnet.steexp.com/contract/CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS) |
+| Router (one signature open) | [CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2](https://testnet.steexp.com/contract/CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2) |
 
 The committee is 3 members with threshold 2. The price is 10000000 stroops of the native XLM contract.
 
 | Job | Outcome | Kernel state | Open tx | Settle tx | Fee open / settle (stroops) |
 | --- | --- | --- | --- | --- | --- |
-| 2 | completed | Completed | [a158f729](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f) | [5fb9eb7c](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) | 13849402 / 397579 |
-| 3 | rejected | Rejected | [187377ee](https://stellar.expert/explorer/testnet/tx/187377ee51b522fd81a260fb274b6618fbc3853a16036de5dd5fb9da21b47c2b) | [734560b7](https://stellar.expert/explorer/testnet/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) | 13791714 / 18845 |
-| 4 | declined | Rejected | [c3c4b078](https://stellar.expert/explorer/testnet/tx/c3c4b078a6c787e74c7dc28f8353031b48dfeae8b3b3d1c28f58735ca2d30432) | [92798962](https://stellar.expert/explorer/testnet/tx/927989621cf54cf40f2c218c7bad31b13593f7d2e0b2bc3a98599c9a7467aa0b) | 13790234 / 17039 |
-| 5 | expired | Expired | [5876e757](https://stellar.expert/explorer/testnet/tx/5876e7579a38228ee7eecfa86f92afd777092a81c2725b51fcc0c24640f8ba2f) | [828721c0](https://stellar.expert/explorer/testnet/tx/828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c) | 13788015 / 8472 |
-| 6 | expired-after-late-submit | Expired | [2576e7a9](https://stellar.expert/explorer/testnet/tx/2576e7a9d938e5f8a3a5ba5c473dd16a19cd2555e530fa73e7969972eb0f4e96) | [b1da5b1d](https://stellar.expert/explorer/testnet/tx/b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472) | 13798740 / 8489 |
+| 2 | completed | Completed | [a158f729](https://testnet.steexp.com/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f) | [5fb9eb7c](https://testnet.steexp.com/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) | 13849402 / 397579 |
+| 3 | rejected | Rejected | [187377ee](https://testnet.steexp.com/tx/187377ee51b522fd81a260fb274b6618fbc3853a16036de5dd5fb9da21b47c2b) | [734560b7](https://testnet.steexp.com/tx/734560b753b3672d268cf93be0a7d14c42ca6d801f4f4e8c0fa665bb3f2a0df0) | 13791714 / 18845 |
+| 4 | declined | Rejected | [c3c4b078](https://testnet.steexp.com/tx/c3c4b078a6c787e74c7dc28f8353031b48dfeae8b3b3d1c28f58735ca2d30432) | [92798962](https://testnet.steexp.com/tx/927989621cf54cf40f2c218c7bad31b13593f7d2e0b2bc3a98599c9a7467aa0b) | 13790234 / 17039 |
+| 5 | expired | Expired | [5876e757](https://testnet.steexp.com/tx/5876e7579a38228ee7eecfa86f92afd777092a81c2725b51fcc0c24640f8ba2f) | [828721c0](https://testnet.steexp.com/tx/828721c08835b21986a5b32f5a1d71abdb620833cae42f3fcc21f6718ff3769c) | 13788015 / 8472 |
+| 6 | expired-after-late-submit | Expired | [2576e7a9](https://testnet.steexp.com/tx/2576e7a9d938e5f8a3a5ba5c473dd16a19cd2555e530fa73e7969972eb0f4e96) | [b1da5b1d](https://testnet.steexp.com/tx/b1da5b1d996bf31485e1a9d124d36a316bd1e486021c1b40f4aafbef1f669472) | 13798740 / 8489 |
 
 Fees are `fee_charged` from `https://horizon-testnet.stellar.org/transactions/<hash>`, read on 2026-12-15. Job 2 settled 55 seconds after its open transaction (16:10:33Z to 16:11:28Z) with a vote window of 3600 seconds, because approvals reached the threshold. Hashes, ids and outcomes are in `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`.
 
@@ -107,7 +107,7 @@ replay same header -> 402 {"x402Version":2,"accepts":[...
 
 The seller's own two transactions for job 8 are `0db70db814adf3ce41e2f698da9aa46a472c9e4cdd17c2789eca31514af85b5b` and `c3fe46c936c5772307d85d7fbcc1fee37a0921b42ebb7b0d6197aa8d1617ac21`. The members' accept and vote transactions for jobs 7 and 8 are listed with the other hashes in `docs/serve-check.json`. Job 7 also completed through the same server, but my first client run for it started the members before the seller approved the committee, so a member `accept` failed with `CommitteeNotApproved` (#13) and that client stopped. A second client run finished it. The client script was a scratch file and is not in this repository.
 
-The explorer pages are a JavaScript app, so a plain request cannot confirm their content. The same ids answer as JSON at `https://api.stellar.expert/explorer/testnet/contract/<id>` and `/tx/<hash>`. The `wasm` field of the three contracts equals `kernelWasmHash`, `evaluatorWasmHash` and `routerWasmHash` in `docs/deployments.json`. An invalid id returns 400 and an unknown hash returns 404 there.
+The explorer pages are a JavaScript app, so a plain request cannot confirm their content. On 27 December 2026 I opened every transaction and contract linked here and on the demo page in a browser, and each one showed its record. I link to steexp because stellar.expert refused my browser that day and showed "Transaction not found" for a transaction that Horizon returns. When it answers, the same ids are JSON at `https://api.stellar.expert/explorer/testnet/contract/<id>` and `/tx/<hash>`. The `wasm` field of the three contracts equals `kernelWasmHash`, `evaluatorWasmHash` and `routerWasmHash` in `docs/deployments.json`. An invalid id returns 400 and an unknown hash returns 404 there.
 
 ## Evidence by criterion
 
