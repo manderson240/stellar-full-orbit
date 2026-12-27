@@ -27,7 +27,7 @@ export function createLive({ connect, paint }) {
       set({ job: await openJob({ ...tools, honest, steps, say: sayFor(run) }), phase: 'voting' });
     } catch (e) {
       again = () => open(honest, steps);
-      set({ phase: 'stuck', error: `This job is not open yet: ${short(e)}. Try again carries on from the last step that worked.` });
+      set({ phase: 'stuck', error: `This job is not ready for votes yet: ${short(e)}. Try again carries on from the last step that worked.` });
     }
   }
   async function pay() {

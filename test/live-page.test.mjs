@@ -64,7 +64,7 @@ test('a second press does nothing while a job opens or a vote is on its way', as
 test('when testnet refuses, the page says so and offers a new start', async () => {
   const faucet = setUp({ over: { fund: async () => { throw new Error('faucet <b>busy</b>'); } } });
   await faucet.live.start(true);
-  assert.match(faucet.last().now, /This job is not open yet: faucet <b>busy<\/b>/); // page.mjs sets this one with textContent
+  assert.match(faucet.last().now, /This job is not ready for votes yet: faucet <b>busy<\/b>/); // page.mjs sets this one with textContent
   assert.ok(faucet.last().canStart && !faucet.last().canVote);
   const sdk = setUp({ connect: async () => { throw new Error('no sdk'); } });
   await sdk.live.start(true);
@@ -123,7 +123,7 @@ test('a job that gets stuck while opening carries on from the step that failed',
     tools.wallet[step] = async (...a) => { if (!failed) { failed = true; throw new Error('no route'); } return real(...a); };
     await live.start(true);
     assert.equal(last().phase, 'stuck', step);
-    assert.match(last().now, /not open yet: no route\. Try again carries on/);
+    assert.match(last().now, /not ready for votes yet: no route\. Try again carries on/);
     await live.retry();
     assert.equal(last().phase, 'voting', step);
     assert.equal(new Set(chain.log).size, chain.log.length, `${step}: ${chain.log}`); // no step was sent twice
