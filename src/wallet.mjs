@@ -42,7 +42,7 @@ function createSender({ server, sleep = pause, clock = Date.now, pollMs = 1000, 
       await sleep(pollMs);
       silent += Math.min(clock() - from, LONGEST);
     }
-    throw new WalletError(`testnet stopped answering, so transaction ${txHash} is unknown`);
+    throw Object.assign(new WalletError(`testnet stopped answering, so transaction ${txHash} is unknown`), { unknown: true });
   }
 
   /**

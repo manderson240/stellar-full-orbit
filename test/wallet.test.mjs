@@ -272,3 +272,17 @@ test('Try again after a lost answer finds each step again, and never opens or fu
     for (const fn of FN) assert.equal(s.sent.filter((x) => fnOf(x) === fn).length, 1, `${fn} after a lost ${lost}`);
   }
 });
+
+test('a call to open that surely failed gets a new expiry on the next try, and a lost answer keeps the old one', async () => {
+  for (const unknown of [true, false]) {
+    const asked = [];
+    let now = 1000;
+    const wallet = { buyer: 'b', seller: 's', committee: [], fund: async () => ({ txHash: TX.hash }),
+      open: async (o) => { asked.push(o.expiresAt); throw Object.assign(new Error('refused'), { unknown }); } };
+    const steps = new Map();
+    const go = () => openJob({ wallet, honest: true, steps, sleep: async () => {}, reader: { now: async () => (now += 60) } });
+    await assert.rejects(go(), /refused/);
+    await assert.rejects(go(), /refused/);
+    assert.equal(asked[1] - asked[0], unknown ? 0 : 60);
+  }
+});

@@ -22,8 +22,8 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
   let from; // where to read on for approved jobs
   const approved = []; // jobs not looked at yet
   const queue = []; // jobs that name this reviewer
-  const inside = new Set(); // jobs they joined
-  let left = []; // jobs they joined and went away from before the seller answered
+  let left = []; // open jobs they went away from, to go back to once the seller has answered
+  const failed = new Set(); // jobs they went away from because a step failed
   const set = (over) => { s = { ...s, ...over }; paint(s); };
   const sent = (label, { txHash }) => ({ txs: [...s.txs, { label, txHash }] });
 
@@ -47,6 +47,12 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
     } catch {
       // Testnet did not answer. The cursor and the list say where to go on.
     }
+  }
+
+  /** Remembers an open job this reviewer goes away from. After a failed step only once, so two bad jobs cannot take turns for ever. */
+  function leave(jobId, stuck) {
+    if (!stuck || !failed.has(jobId)) left.push(jobId);
+    if (stuck) failed.add(jobId);
   }
 
   /** Takes jobs one after the other, so the same link works again for the next one. */
@@ -76,8 +82,9 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
       set({ phase: 'joining' });
       if (ended(await read(jobId))) return false;
       try {
-        set(inside.has(jobId) ? { phase: 'joined' } : { ...sent('You join the job', await tools.reviewer.accept(jobId)), phase: 'joined' });
-        inside.add(jobId);
+        const cfg = await tools.reader.getConfig(jobId); // they may be in already, and joining twice is refused
+        const step = cfg.accepted.includes(tools.reviewer.address) ? {} : sent('You join the job', await tools.reviewer.accept(jobId));
+        set({ ...step, phase: 'joined' });
         return true;
       } catch (e) {
         if (ended(await read(jobId))) return false;
@@ -90,7 +97,10 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
           if (ended(await read(jobId))) return false;
           await look();
         }
-        if (!pressed) return false;
+        if (!pressed) {
+          leave(jobId, true);
+          return false;
+        }
       }
     }
   }
@@ -114,7 +124,7 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
       await look();
       // Whoever runs the job may have left it for a new one. A vote that is asked for, or on its way, comes first, and so does a second try.
       if (queue.length && (['joined', 'voted'].includes(s.phase) || (s.phase === 'stuck' && s.fails > 1))) {
-        if (s.phase === 'joined') left.push(jobId);
+        if (s.phase !== 'voted') leave(jobId, s.phase === 'stuck');
         return;
       }
       if (queue.length && !s.more) set({ more: true });

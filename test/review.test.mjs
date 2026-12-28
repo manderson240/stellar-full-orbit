@@ -549,3 +549,70 @@ test('the reviewer: a job that ends while they could not join is let go without 
   await t.live.vote(true);
   await when(() => t.theirs().phase === 'done');
 });
+
+test('the reviewer: a failed join does not cost them the job when another one waits', async () => {
+  for (const landed of [false, true]) {
+    const t = setUp();
+    const { accept } = t.reviewer;
+    let fails = 1;
+    t.reviewer.accept = async (id) => {
+      if (fails-- <= 0) return accept(id);
+      if (landed) await accept(id); // it worked, and only the answer was lost
+      throw new Error('no route');
+    };
+    const real = t.chain.submit.bind(t.chain);
+    let answer;
+    t.chain.submit = async (...a) => { await new Promise((r) => { answer = r; }); return real(...a); };
+    t.other.start();
+    await when(() => t.theirs()?.phase === 'ready');
+    t.live.start(true, GUEST);
+    await when(() => t.theirs().phase === 'stuck' && answer);
+    await t.chain.open({ budget: '1', expiresAt: 9e9, specHash: '0x' + '22'.repeat(32), committee: [GUEST, acct(23), acct(24)], threshold: 2, voteWindow: 60 });
+    await t.chain.approveCommittee('2');
+    await when(() => /^You joined job 2/.test(t.theirs().now));
+    answer();
+    await when(() => t.theirs().phase === 'voting');
+    assert.match(t.theirs().now, /^Job 1 /);
+    await t.other.vote(true);
+    assert.equal(t.chain.jobs.get('1').votes[0].m, GUEST, `landed ${landed}`);
+  }
+});
+
+test('the reviewer: a job whose steps keep failing is tried again once, and then let go', async () => {
+  const t = setUp();
+  const { accept } = t.reviewer;
+  const tries = [];
+  t.reviewer.accept = async (id) => { tries.push(id); if (id === '1') throw new Error('no route'); return accept(id); };
+  t.other.start();
+  await when(() => t.theirs()?.phase === 'ready');
+  await t.live.start(true, GUEST);
+  await when(() => t.theirs().phase === 'stuck');
+  await t.chain.open({ budget: '1', expiresAt: 9e9, specHash: '0x' + '22'.repeat(32), committee: [GUEST, acct(23), acct(24)], threshold: 2, voteWindow: 60 });
+  await t.chain.approveCommittee('2');
+  await when(() => tries.filter((id) => id === '1').length === 2);
+  await t.chain.open({ budget: '1', expiresAt: 9e9, specHash: '0x' + '33'.repeat(32), committee: [GUEST, acct(23), acct(24)], threshold: 2, voteWindow: 60 });
+  await t.chain.approveCommittee('3');
+  await when(() => /^You joined job 3/.test(t.theirs().now));
+  await new Promise((r) => { setTimeout(r, 50); }); // time for a few more looks
+  assert.match(t.theirs().now, /^You joined job 3/);
+  assert.deepEqual(tries, ['1', '2', '1', '3']);
+});
+
+test('the reviewer: a vote that failed twice is asked for again after the job that waited', async () => {
+  const t = setUp();
+  const { vote } = t.reviewer;
+  let fails = 2;
+  t.reviewer.vote = async (...a) => { if (fails-- > 0) throw new Error('no route'); return vote(...a); };
+  t.other.start();
+  await when(() => t.theirs()?.phase === 'ready');
+  await t.live.start(true, GUEST);
+  await when(() => t.theirs().phase === 'voting');
+  await t.other.vote(true);
+  await t.chain.open({ budget: '1', expiresAt: 9e9, specHash: '0x' + '22'.repeat(32), committee: [GUEST, acct(23), acct(24)], threshold: 2, voteWindow: 60 });
+  await t.chain.approveCommittee('2');
+  await when(() => /Another job is waiting/.test(t.theirs().now));
+  await t.other.retry();
+  await when(() => t.chain.jobs.get('2').cfg.accepted.includes(GUEST) && /^Job 1 .*Your vote is next/.test(t.theirs().now));
+  await t.other.vote(true);
+  assert.equal(t.chain.jobs.get('1').votes[0].m, GUEST);
+});
