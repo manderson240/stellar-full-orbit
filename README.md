@@ -304,12 +304,12 @@ WASM_DIR=/tmp/wasm cargo test --locked -p arl-router fee_report -- --ignored --n
 
 **Why not a shared signature account.** If the reviewers can simply co-sign one payment, a Stellar multisig account is cheaper and simpler. Claimable balances and time bounds can add deadlines without a contract. This design combines a refund that anyone can trigger after expiry with recorded votes on the exact work hash, a committee chosen per job and no new account.
 
-**Why Stellar.** Four things about the network shape this design.
+**Why Stellar.** Three things about the network and one existing contract shape this design.
 
 - One signature opens a job. Soroban passes a buyer's approval down through nested contract calls, so `router.open` creates the job, sets the reviewers and locks the money in one transaction. The `arl-escrow` spec lists needing several transactions as a limit, see Spec limits on Stellar.
 - The escrow holds XLM itself. Fees are paid in the same coin, so a buyer needs no second token to start.
 - A group can decide quickly. Job 2 went from opened to paid in 55 seconds, with two reviewers voting in between, each in a transaction of their own. I held every key, so this is the speed of the network and not of people.
-- The job contract was already here. stellar-8183 gives each job one address that decides, and leaves how it decides to others. This puts a group behind that address without changing the contract.
+- An open source job contract for Stellar already existed. stellar-8183 gives each job one address that decides, and leaves how it decides to others. This puts a group behind that address without changing the contract.
 
 **What is missing.** A service that already speaks `arl-escrow` on Base can reuse the same fields and flow on Stellar. Its policy aware clients would still refuse the zero bond and challenge window, see Conformance. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
 
@@ -322,7 +322,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 173 |
+| Node | `npm test` | 175 |
 
 The Node suite covers the demo page's steps, its check and the job a visitor runs, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -420,7 +420,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/live-job.test.mjs | 128 |
-| test/live-page.test.mjs | 319 |
+| test/live-page.test.mjs | 356 |
 | test/member.test.mjs | 94 |
 | test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
@@ -435,7 +435,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | web/sdk.mjs | 11 |
 | web/story.mjs | 157 |
 | index.html | 81 |
-| total | 6433 |
+| total | 6470 |
 
 ## Future roadmap
 

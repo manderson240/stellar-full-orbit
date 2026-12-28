@@ -229,6 +229,43 @@ test('a long wait says so and can be left, and the job left behind changes nothi
   }
 });
 
+test('a step that fails after its job was left does not stop the next job', async () => {
+  for (const step of ['approveCommittee', 'vote', 'finalize']) {
+    const { live, tools, last } = setUp({ slowMs: 20 });
+    const real = tools.wallet[step];
+    let fail;
+    tools.wallet[step] = () => new Promise((_, no) => { fail = () => no(new Error('late failure')); });
+    const open = live.start(true);
+    const rest = step === 'approveCommittee' ? open : open.then(() => live.vote(true)).then(() => live.vote(true));
+    await ms(60);
+    live.leave();
+    tools.wallet[step] = real;
+    await live.start(true);
+    fail();
+    await rest;
+    assert.equal(last().phase, 'voting', step);
+    assert.doesNotMatch(last().now, /late failure/, step);
+  }
+});
+
+test('when only the reading back is slow, the page does not say the money is still moving', async () => {
+  const { live, chain, last } = setUp({ slowMs: 20 });
+  const real = chain.getJob.bind(chain);
+  const opening = setUp({ slowMs: 20 });
+  opening.chain.getJob = never;
+  opening.live.start(true);
+  await live.start(true);
+  await live.vote(true);
+  chain.getJob = never;
+  live.vote(true);
+  await ms(60);
+  assert.match(last().now, /The money has moved\. Still reading how the job ended/);
+  assert.match(opening.last().now, /Every step is on the chain\. Still reading the job back/);
+  live.leave();
+  opening.live.leave();
+  chain.getJob = real;
+});
+
 test('a wait that moves on starts counting again, and nobody can leave before it is long', async () => {
   const { live, seen, tools, last } = setUp({ slowMs: 60 });
   const real = tools.wallet.accept;

@@ -119,9 +119,9 @@ export function liveView({ phase, txs, job, end, error, reload, slow }) {
   const step = `step ${Math.min(txs.length + 1, STEPS)} of ${STEPS}`;
   const waits = 'more than a minute without progress. Testnet may be slow. You can keep waiting, or stop here and start a new job.';
   const now = slow ? {
-    opening: `Still on ${step}, ${waits}`,
+    opening: `${txs.length < STEPS ? `Still on ${step}` : 'Every step is on the chain. Still reading the job back'}, ${waits}`,
     sending: `Still sending the vote, ${waits}`,
-    settling: `Still moving the money, ${waits}`,
+    settling: `${job?.settledBy ? 'The money has moved. Still reading how the job ended' : 'Still moving the money'}, ${waits}`,
   }[phase] : {
     idle: '',
     opening: `Opening your job on Stellar testnet, ${step}. This usually takes about half a minute.`,

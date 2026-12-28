@@ -78,15 +78,13 @@ Other developers can reuse it. A job on the same stellar-8183 contract can name 
 
 - **Reviewers can repeat the work, so a vote need not be an opinion.** Nothing forces them to. The contract refuses a yes vote for any answer other than the one the seller delivered.
 - **It adds group decisions to a shared design.** ERC-8183 is a draft standard for paid jobs, and stellar-8183 brings it to Stellar. Its authors list group decisions as something they do not cover. My contract plugs in and adds them, with no change to their contract. Other Stellar escrows use juries or signers, but my repository search on 2026-12-23 found no other project adding reviewers to this one.
-- **One signature opens the whole job.** Four contract calls run under a single approval, using Soroban's nested authorization.
 - **The contract does not depend on the kind of work.** It stores the request and compares fingerprints. Today my programs handle one kind of job, a summary of a Stellar transaction. Another repeatable job needs new seller and reviewer programs, not a new contract.
 
 ### Why it fits Stellar
 
-- **One signature opens a job.** On Stellar one approval can cover several contract calls, so the buyer creates the job, names the reviewers and locks the money in a single transaction.
+- **One signature opens a job.** Soroban lets one approval cover nested contract calls. The buyer creates the job, names the reviewers and locks the money in a single transaction made of four calls.
 - **The escrow holds XLM itself.** Fees are paid in the same coin, so a buyer needs no second token to start.
 - **A group can decide quickly.** Job 2 went from opened to paid in 55 seconds, with two reviewers voting in between. I held every key, so that is the speed of the network and not of people.
-- **It builds on a contract Stellar already has.** stellar-8183 gives each job one address that decides. Mine puts a group behind that address without changing the contract.
 
 Contract fees decide the smallest job worth protecting, so I measured them. By my estimate at mainnet prices on 2026-12-22, a job costs about 0.71 XLM in fees when there is one job a day, and about 0.42 XLM each at ten a day. At one job a day that is 5 percent of a 14 XLM job. For small jobs a direct payment is the better choice.
 
@@ -95,7 +93,7 @@ The seller asks for payment with x402, the web's "payment required" reply, so a 
 ### Built and tested
 
 - Live on Stellar testnet: the stellar-8183 job contract and my two contracts, one for the reviewers and one for the single signature.
-- My 40 contract tests, the job contract's own 27 and 173 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
+- My 40 contract tests, the job contract's own 27 and 175 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
 - The seller server has completed a job on testnet.
 - MIT licensed, and the README shows how to check the recorded jobs.
 
