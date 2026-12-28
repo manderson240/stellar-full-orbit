@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { Account, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
 import { createReviewer, createWallet } from '../src/wallet.mjs';
 import { fromHex, toHex } from '../src/keccak.mjs';
-import { ctr } from './helpers.mjs';
+import { openJob } from '../src/live-job.mjs';
+import { ctr, fixtureTxs } from './helpers.mjs';
+
+const TX = fixtureTxs[0];
 
 const [KERNEL, EVALUATOR, ROUTER] = [ctr(2), ctr(3), ctr(8)];
 const H = (n) => '0x' + n.repeat(32);
@@ -247,4 +250,25 @@ test('a funding whose answer was lost is found again, even when the guest has an
   s.getTransaction = async () => ({ status: 'SUCCESS', latestLedgerCloseTime: s.clock });
   await w.fund();
   assert.equal(s.sent.length, 1);
+});
+
+test('Try again after a lost answer finds each step again, and never opens or funds a second job', async () => {
+  // The real wallet under the real job code, on a ledger clock that moves on. The answer to each step in turn is lost.
+  const FN = ['fund', 'open', 'approve_committee', 'submit'];
+  for (const lost of FN) {
+    const s = fakeServer();
+    let silent = false;
+    const fnOf = (tx) => (tx.operations[0].type === 'createAccount' ? 'fund' : decoded(tx).fn);
+    const send = s.sendTransaction;
+    s.sendTransaction = async (tx) => { silent = silent || (fnOf(tx) === lost && s.sent.filter((x) => fnOf(x) === lost).length === 0); return send(tx); };
+    s.getTransaction = async () => { if (silent) throw new Error('no route'); return { status: 'SUCCESS', latestLedgerCloseTime: s.clock, returnValue: nativeToScVal(9n, { type: 'u64' }) }; };
+    const wallet = walletOn(s);
+    const stop = () => { throw new Error('far enough'); };
+    const steps = new Map();
+    const go = () => openJob({ wallet, honest: true, steps, sleep: async () => {}, fetchTx: async (_s, hash) => ({ ...TX, hash }), reader: { now: async () => (s.clock += 60), getJob: stop, getConfig: stop } });
+    await assert.rejects(go(), /is unknown/, lost);
+    silent = false;
+    await assert.rejects(go(), /could not be read/, lost);
+    for (const fn of FN) assert.equal(s.sent.filter((x) => fnOf(x) === fn).length, 1, `${fn} after a lost ${lost}`);
+  }
 });

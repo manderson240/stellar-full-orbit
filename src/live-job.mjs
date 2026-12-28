@@ -52,8 +52,10 @@ export async function openJob({ wallet, reader, fetchTx, honest, steps = new Map
   const spec = specBytes({ policy: POLICY, network: NETWORK, tx_hash: made.txHash, source: SOURCE_ALLOWLIST[0] });
   const specHash = toHex(keccak256(spec));
   if (wallet.guest && !steps.has('from')) steps.set('from', await until(() => reader.ledger(), Boolean, 'the ledger number', sleep));
-  const { jobId } = await once('Buyer opens the job and locks the money', async () => wallet.open({
-    client: wallet.buyer, provider: wallet.seller, budget: PRICE, expiresAt: (await until(() => reader.now(), Boolean, 'the ledger time', sleep)) + EXPIRES_IN,
+  // Kept for a second try, because only the very same call can take the result of one whose answer was lost.
+  if (!steps.has('ends')) steps.set('ends', (await until(() => reader.now(), Boolean, 'the ledger time', sleep)) + EXPIRES_IN);
+  const { jobId } = await once('Buyer opens the job and locks the money', () => wallet.open({
+    client: wallet.buyer, provider: wallet.seller, budget: PRICE, expiresAt: steps.get('ends'),
     taskHash: keccakHex(`task:${made.txHash}`), specUri: `${SOURCE_ALLOWLIST[0]}/transactions/${made.txHash}`,
     spec, specHash, committee: wallet.committee, threshold: THRESHOLD, voteWindow: VOTE_WINDOW,
   }));

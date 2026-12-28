@@ -436,6 +436,7 @@ test('the reviewer: a job that was left does not keep them from the next one', a
     await t.live.start(true, GUEST);
     if (at === 'joined') await when(() => t.host().phase === 'stuck' && t.theirs().phase === 'joined');
     if (at === 'voted' || at === 'vote') { await when(() => t.theirs().phase === 'voting'); await t.other.vote(true); }
+    if (at === 'vote') await t.other.retry(); // one more try is theirs, also when another job is waiting
     if (at === 'join') await when(() => t.theirs().phase === 'stuck');
     await t.again().start(true, GUEST);
     await when(() => /^Job 2 /.test(t.theirs().now) && t.theirs().phase === 'voting');
@@ -492,4 +493,57 @@ test('a reviewer link opened in a tab that already shows the page is taken, and 
   changed();
   await $('live-wrong').onclick();
   assert.deepEqual(asked, [null, GUEST, null]);
+});
+
+test('the reviewer: a job that comes while they wait for a seller does not cost them the first one', async () => {
+  const t = setUp();
+  const joins = [];
+  const { accept } = t.reviewer;
+  t.reviewer.accept = async (id) => { joins.push(id); return accept(id); };
+  const real = t.chain.submit.bind(t.chain);
+  let answer;
+  t.chain.submit = async (...a) => { await new Promise((r) => { answer = r; }); return real(...a); };
+  t.other.start();
+  await when(() => t.theirs()?.phase === 'ready');
+  t.live.start(true, GUEST);
+  await when(() => t.theirs().phase === 'joined' && answer);
+  await t.chain.open({ budget: '1', expiresAt: 9e9, specHash: '0x' + '22'.repeat(32), committee: [GUEST, acct(23), acct(24)], threshold: 2, voteWindow: 60 });
+  await t.chain.approveCommittee('2'); // somebody else's job, and its seller never answers
+  await when(() => /^You joined job 2/.test(t.theirs().now));
+  answer();
+  await when(() => t.theirs().phase === 'voting');
+  assert.match(t.theirs().now, /^Job 1 /);
+  await t.other.vote(true);
+  await when(() => t.host().phase === 'voting');
+  assert.deepEqual(joins, ['1', '2']);
+});
+
+test('the reviewer: a vote that failed once can be tried again while another job waits', async () => {
+  const t = setUp();
+  const { vote } = t.reviewer;
+  let fails = 1;
+  t.reviewer.vote = async (...a) => { if (fails-- > 0) throw new Error('no route'); return vote(...a); };
+  t.other.start();
+  await when(() => t.theirs()?.phase === 'ready');
+  await t.live.start(true, GUEST);
+  await when(() => t.theirs().phase === 'voting');
+  await t.other.vote(true);
+  await t.again().start(true, GUEST);
+  await when(() => /no route.* Another job is waiting/.test(t.theirs().now));
+  await t.other.retry();
+  assert.equal(t.chain.jobs.get('1').votes[0].m, GUEST);
+  await when(() => /^Job 2 .*Your vote is next/.test(t.theirs().now));
+});
+
+test('the reviewer: a job that ends while they could not join is let go without a press', async () => {
+  const t = setUp();
+  t.reviewer.accept = async () => { throw new Error('no route'); };
+  t.other.start();
+  await when(() => t.theirs()?.phase === 'ready');
+  await t.live.start(true, GUEST);
+  await when(() => t.theirs().phase === 'stuck');
+  t.live.skip();
+  await t.live.vote(true);
+  await t.live.vote(true);
+  await when(() => t.theirs().phase === 'done');
 });

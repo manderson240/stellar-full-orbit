@@ -22,12 +22,19 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
   let from; // where to read on for approved jobs
   const approved = []; // jobs not looked at yet
   const queue = []; // jobs that name this reviewer
+  const inside = new Set(); // jobs they joined
+  let left = []; // jobs they joined and went away from before the seller answered
   const set = (over) => { s = { ...s, ...over }; paint(s); };
   const sent = (label, { txHash }) => ({ txs: [...s.txs, { label, txHash }] });
 
-  /** Looks once for new jobs that name this reviewer. */
+  /** Looks once for jobs to go to: new ones that name this reviewer, and left ones that are ready for a vote by now. */
   async function look() {
     const { reviewer, reader } = tools;
+    for (const jobId of left) {
+      const job = await read(jobId);
+      if (job?.state === 'Submitted') queue.push(jobId);
+      if (job && job.state !== 'Funded') left = left.filter((id) => id !== jobId);
+    }
     try {
       const got = await reader.getApproved(from);
       from = got.cursor;
@@ -50,7 +57,7 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
         if (!queue.length) await sleep(pollMs);
       }
       const jobId = queue.shift();
-      set({ jobId, txs: [], check: null, mine: undefined, end: null, more: false });
+      set({ jobId, txs: [], check: null, mine: undefined, end: null, more: false, fails: 0 });
       if (await join(jobId)) await follow(jobId);
     }
   }
@@ -69,7 +76,8 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
       set({ phase: 'joining' });
       if (ended(await read(jobId))) return false;
       try {
-        set({ ...sent('You join the job', await tools.reviewer.accept(jobId)), phase: 'joined' });
+        set(inside.has(jobId) ? { phase: 'joined' } : { ...sent('You join the job', await tools.reviewer.accept(jobId)), phase: 'joined' });
+        inside.add(jobId);
         return true;
       } catch (e) {
         if (ended(await read(jobId))) return false;
@@ -78,7 +86,9 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
         set({ phase: 'stuck', error: `Joining job ${jobId} is not confirmed: ${short(e)}.` });
         while (!pressed && !queue.length) {
           await Promise.race([press, sleep(pollMs)]);
-          if (!pressed) await look();
+          if (pressed) break;
+          if (ended(await read(jobId))) return false;
+          await look();
         }
         if (!pressed) return false;
       }
@@ -102,8 +112,11 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
         }
       }
       await look();
-      // Whoever runs the job may have left it for a new one. A vote that is asked for, or on its way, comes first.
-      if (queue.length && ['joined', 'voted', 'stuck'].includes(s.phase)) return;
+      // Whoever runs the job may have left it for a new one. A vote that is asked for, or on its way, comes first, and so does a second try.
+      if (queue.length && (['joined', 'voted'].includes(s.phase) || (s.phase === 'stuck' && s.fails > 1))) {
+        if (s.phase === 'joined') left.push(jobId);
+        return;
+      }
       if (queue.length && !s.more) set({ more: true });
       await sleep(pollMs);
     }
@@ -134,7 +147,7 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
         } catch (e) {
           // Try again sends the same vote, because the first one may have landed after all.
           again = cast;
-          set({ phase: 'stuck', error: `Your vote is not confirmed: ${short(e)}.` });
+          set({ phase: 'stuck', fails: s.fails + 1, error: `Your vote is not confirmed: ${short(e)}.` });
         }
       };
       await cast();
@@ -146,6 +159,7 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
 }
 
 export function reviewView({ phase, address, jobId, budget, check, txs, mine, end, error, more }, page = '') {
+  const waits = more ? ' Another job is waiting for you after this one.' : '';
   const same = check && check.workHash === check.redone;
   return {
     now: {
@@ -154,12 +168,12 @@ export function reviewView({ phase, address, jobId, budget, check, txs, mine, en
       ready: 'You are ready. Open the link above in the browser that runs the job. This tab joins by itself, so keep it open.',
       joining: `Job ${jobId} names you as a reviewer. Joining…`,
       joined: `You joined job ${jobId}. Waiting for the seller’s answer…`,
-      voting: `Job ${jobId} has ${xlm(budget ?? 0)} in escrow. Your vote is next.${more ? ' Another job is waiting for you after this one.' : ''}`,
+      voting: `Job ${jobId} has ${xlm(budget ?? 0)} in escrow. Your vote is next.${waits}`,
       sending: 'Sending your vote…',
       voted: `Your ${mine ? 'yes' : 'no'} is on the chain. Waiting for the other reviewers. You can close this tab if you like.`,
       done: `Job ${jobId}: ${end?.paid ? 'the seller got' : 'the buyer got'} ${xlm(end?.budget ?? 0)}${end?.paid ? '' : ' back'}.${mine === undefined ? ' It was decided without your vote.' : ''} The same link works for another job while this tab is open.`,
       failed: error,
-      stuck: error,
+      stuck: `${error}${waits}`,
       refused: error,
     }[phase],
     mood: MOOD[phase] ?? '',

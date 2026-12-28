@@ -130,6 +130,7 @@ export class JobChain {
   async accept(id, m) {
     const c = this.#open(id);
     this.#must(c.cfg.committee.includes(m), 11, 'NotMember');
+    this.#must(this.events.some((e) => e.name === 'committee_approved' && e.id === String(id)), 13, 'CommitteeNotApproved');
     this.#must(!c.cfg.accepted.includes(m), 14, 'AlreadyAccepted');
     await c.accept(id, m);
     return this.#did('accepted', id, m);
@@ -149,6 +150,7 @@ export class JobChain {
   #read(from) {
     const start = typeof from === 'number' ? from : Number(/^at (\d+)$/.exec(from)?.[1] ?? NaN);
     if (!(start >= 0)) throw new Error(`startLedger must be positive, got ${from}`);
+    if (typeof from === 'number' && from > this.seq) throw new Error('startLedger must be within the ledger range');
     const end = Math.min(start + SCAN, this.seq + 1);
     return { cursor: `at ${end}`, events: this.events.filter((e) => e.ledger >= start && e.ledger < end) };
   }
