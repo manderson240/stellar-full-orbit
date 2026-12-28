@@ -208,6 +208,7 @@ export function mountLive({ $, connect, draw = () => {}, where = globalThis.loca
     if (scene) draw(scene);
     $('live-start').hidden = !v.canStart;
     $('live-honest').className = v.canRetry ? 'quiet' : ''; // one dark button at a time
+    $('live-guest').hidden = !v.canStart; // it is about the next job
     $('live-wait').hidden = !v.canSkip;
     $('live-votes').hidden = !v.canVote;
     $('live-retry').hidden = !v.canRetry;
