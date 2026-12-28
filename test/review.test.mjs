@@ -513,6 +513,8 @@ test('the reviewer: a job that comes while they wait for a seller does not cost 
   answer();
   await when(() => t.theirs().phase === 'voting');
   assert.match(t.theirs().now, /^Job 1 /);
+  await new Promise((r) => { setTimeout(r, 50); }); // time for a few more looks
+  assert.doesNotMatch(t.theirs().now, /Another job is waiting/, 'a job is put back once');
   await t.other.vote(true);
   await when(() => t.host().phase === 'voting');
   assert.deepEqual(joins, ['1', '2']);
