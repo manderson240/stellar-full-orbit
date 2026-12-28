@@ -9,6 +9,8 @@ Escrow on Stellar for work a buyer cannot judge alone. Both sides agree on a gro
 The page checks the paid job and the rejected one. This command checks all five recorded jobs. No wallet and no key. It needs Node 22.13 or newer and a network connection.
 
 ```
+git clone https://github.com/manderson240/stellar-full-orbit
+cd stellar-full-orbit
 npm ci && npm run demo
 ```
 
