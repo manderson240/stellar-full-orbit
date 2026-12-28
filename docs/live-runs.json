@@ -1,0 +1,339 @@
+{
+  "network": "stellar:testnet",
+  "date": "2026-12-27",
+  "code": "c51aa16",
+  "note": "Jobs opened with the live job code. I held every key and cast every vote. A run with its own code field used that commit.",
+  "runs": [
+    {
+      "jobId": "9",
+      "startedFrom": "npm run try",
+      "seller": "honest",
+      "votes": [
+        "yes",
+        "yes"
+      ],
+      "kernelState": "Completed",
+      "amountXlm": "100",
+      "contractFeesXlm": "2.5153709",
+      "transactions": [
+        {
+          "step": "Accounts made and filled",
+          "txHash": "4e34158330727a9bd32da1b9bdcad7a840221ef54adfc5e52e1ebed25e6f10e2"
+        },
+        {
+          "step": "Buyer opens the job and locks the money",
+          "txHash": "e4fa7340c2deb9dffd5a7980f6ce2226a5a367c9fb4fca17f7a4d8fe05e47e6a"
+        },
+        {
+          "step": "Seller approves the reviewers",
+          "txHash": "20631b933343438a3cdf95094e0494dbfb170cb2285df4d3c653442b2fe55675"
+        },
+        {
+          "step": "Reviewer 2 joins",
+          "txHash": "195f09b925b8b1723a086e9823da929882b0cc0d277246975640232d0fb889cc"
+        },
+        {
+          "step": "Reviewer 1 joins",
+          "txHash": "e542b12d9e4b0cd97e9d5c7bba006d72a84c5541cd151087c3a5c2a5f02445ee"
+        },
+        {
+          "step": "Reviewer 3 joins",
+          "txHash": "8e408fef3c234ab2d924a373be4015ad0d0239867a67e898b34e525bd908eddb"
+        },
+        {
+          "step": "Seller hands in the answer",
+          "txHash": "49f1c9ac342bdbb3987aa4db200cf35b5a8e895be2f7b216cc527761b7cce59a"
+        },
+        {
+          "step": "Reviewer 1 votes yes",
+          "txHash": "188cc7e05757967b2eb70954b043a5653f9f8714916d6d127437bfa74f829818"
+        },
+        {
+          "step": "Reviewer 2 votes yes",
+          "txHash": "60eb39ecc61ab6686cb0283797cc3cdf3c6f2039827ff014284c0ee89a59007c"
+        },
+        {
+          "step": "The seller is paid",
+          "txHash": "53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3"
+        }
+      ]
+    },
+    {
+      "jobId": "10",
+      "startedFrom": "npm run try",
+      "seller": "wrong",
+      "votes": [
+        "no",
+        "no"
+      ],
+      "kernelState": "Rejected",
+      "amountXlm": "100",
+      "contractFeesXlm": "0.4030833",
+      "transactions": [
+        {
+          "step": "Accounts made and filled",
+          "txHash": "69faefb936524b629bdbcffba7468ff0eac361729a9501afd771b21ad824cb8a"
+        },
+        {
+          "step": "Buyer opens the job and locks the money",
+          "txHash": "f923237b0a19ae32446aadf5bbff1c8dbdfde05450826cc32166cca454e53ba0"
+        },
+        {
+          "step": "Seller approves the reviewers",
+          "txHash": "ba47d225ae08d87efd0af59f23c1a7c1e430bad7ee0f163a310e99c6cf516244"
+        },
+        {
+          "step": "Reviewer 2 joins",
+          "txHash": "dc36e578a41812bb62d8e8629e846fb721852caa2a000b825d2516e171e7beff"
+        },
+        {
+          "step": "Reviewer 1 joins",
+          "txHash": "0776c8ecf512e10985cdce67370dc775cea99d89aaf8ffd711e4fe7d769efef2"
+        },
+        {
+          "step": "Reviewer 3 joins",
+          "txHash": "a066a9705f594e682d8d21d1f1ba5ecf67e4d99c5b38e03e2a01f258430d18cc"
+        },
+        {
+          "step": "Seller hands in the answer",
+          "txHash": "3135925fa53ba328fcef9953ee7a0667624bbf6b524dab734edbf16c660637f4"
+        },
+        {
+          "step": "Reviewer 1 votes no",
+          "txHash": "aa2f0a2f1f682adcddf872ed16905cb4ca40bfacc02aed73e815d1d816068be5"
+        },
+        {
+          "step": "Reviewer 2 votes no",
+          "txHash": "7014f9aa6c830998ad0d605889bba172b9ef95c5d5d336a895aa12db441a0c30"
+        },
+        {
+          "step": "The buyer is refunded",
+          "txHash": "a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039"
+        }
+      ]
+    },
+    {
+      "jobId": "11",
+      "startedFrom": "demo page in a desktop browser, served locally",
+      "seller": "honest",
+      "votes": [
+        "no",
+        "yes",
+        "yes"
+      ],
+      "kernelState": "Completed",
+      "amountXlm": "100",
+      "contractFeesXlm": "0.412748",
+      "transactions": [
+        {
+          "step": "Accounts made and filled",
+          "txHash": "883f09a26683affd9a3f142cb12129dd66a99d1fdf1bfd50a96d6178455cc8c0"
+        },
+        {
+          "step": "Buyer opens the job and locks the money",
+          "txHash": "40db901080d8f423ca15fdc87123eecad9182f6c95bfa59abc2f2f57713f4cd6"
+        },
+        {
+          "step": "Seller approves the reviewers",
+          "txHash": "32ec05ab5a60826adbee9dc6bd71b231aeb700a260d04094aee992de7099bca5"
+        },
+        {
+          "step": "Reviewer 1 joins",
+          "txHash": "757bd8f57a3c31ae9127964b8317abe3a207bdb486f1b2cbf00dcfb29449d157"
+        },
+        {
+          "step": "Reviewer 3 joins",
+          "txHash": "5f4d225cc0ddc29c257184550201d9c10747f7298bf72bbc2f01199c44c49a3b"
+        },
+        {
+          "step": "Reviewer 2 joins",
+          "txHash": "1722c78b58de1212381ccfe41930d926d1ffd5302bd3b7451dd25eb1a492249f"
+        },
+        {
+          "step": "Seller hands in the answer",
+          "txHash": "41b85c339e11a810205d72b6a8ae65378ba59c313c0a51a72f13c009eb734cd3"
+        },
+        {
+          "step": "Reviewer 1 votes no",
+          "txHash": "0b1e15dd0c4ad0f7e8b8c49d8964002588795a6be34a03ac6eae04a8db0a0493"
+        },
+        {
+          "step": "Reviewer 2 votes yes",
+          "txHash": "c11434fb7eb6e088deb8901e21d9949c41991ea12e0806813f88f77be5c3a0be"
+        },
+        {
+          "step": "Reviewer 3 votes yes",
+          "txHash": "69fa9d41a07bfc171f9d081b30e3f05300bd2846f30d3d0fc5858e016efea976"
+        },
+        {
+          "step": "The seller is paid",
+          "txHash": "fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771"
+        }
+      ]
+    },
+    {
+      "jobId": "12",
+      "startedFrom": "demo page in headless Chrome, served locally, filmed for an earlier demo video",
+      "seller": "wrong",
+      "votes": [
+        "no",
+        "no"
+      ],
+      "kernelState": "Rejected",
+      "amountXlm": "100",
+      "contractFeesXlm": "0.4042606",
+      "transactions": [
+        {
+          "step": "Accounts made and filled",
+          "txHash": "5868e24475674a8ca59754026a032e24c52c094f348763ca921fb9e44e6a7315"
+        },
+        {
+          "step": "Buyer opens the job and locks the money",
+          "txHash": "59ed22ed27ee8bdd3721859fc1321258d3657ea8814ba274720dd8a00e4e1272"
+        },
+        {
+          "step": "Seller approves the reviewers",
+          "txHash": "72090b1e4510090471bebae418a54975e1f9b93ec40dd197dc8fd47e2e9ae08a"
+        },
+        {
+          "step": "Reviewer 2 joins",
+          "txHash": "035f4981c337d9e9c19823b1f43dcca9ac1a9f44ec68ebc6907fcb8871783bd2"
+        },
+        {
+          "step": "Reviewer 3 joins",
+          "txHash": "2d44f9d81b1467a1893a279f45f32d6f42a366959d62c77c1c452acd3fd4ed46"
+        },
+        {
+          "step": "Reviewer 1 joins",
+          "txHash": "5cf2d07f45d0f817d86ade0223c9fe15d7843a7acbba9c1d39058e791931abba"
+        },
+        {
+          "step": "Seller hands in the answer",
+          "txHash": "66562a5da368589a046ef05c23d5c2cdb58aef3445814414733b156b1af22604"
+        },
+        {
+          "step": "Reviewer 1 votes no",
+          "txHash": "0ae983e62cc8351ead47ecb025f11b4b8a7ab1874a35217be46883b64cc5e10b"
+        },
+        {
+          "step": "Reviewer 2 votes no",
+          "txHash": "82a356eb662b0ff0ebe4bfe1de5a9aa09069e98f110e48efc751e831dc50c4cd"
+        },
+        {
+          "step": "The buyer is refunded",
+          "txHash": "5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d"
+        }
+      ]
+    },
+    {
+      "jobId": "15",
+      "code": "214dc2d",
+      "startedFrom": "demo page in headless Chrome, served locally, filmed for an earlier version of the demo video",
+      "seller": "wrong",
+      "votes": [
+        "no",
+        "no"
+      ],
+      "kernelState": "Rejected",
+      "amountXlm": "100",
+      "contractFeesXlm": "0.4070127",
+      "transactions": [
+        {
+          "step": "Accounts made and filled",
+          "txHash": "ebe1cd97421bc4f3ae1b19f11897d7d540037f1d3957b101244d1d160b41ba6e"
+        },
+        {
+          "step": "Buyer opens the job and locks the money",
+          "txHash": "ac44b63dcbfad0dfcad8f50b6d7f1f5573f698f8f9378d190b42abaf320d7c0f"
+        },
+        {
+          "step": "Seller approves the reviewers",
+          "txHash": "31eb7d622d963bcccfdcc235dfe827c415446b7313398508194e5d5f76c22c60"
+        },
+        {
+          "step": "Reviewer 3 joins",
+          "txHash": "6d2c54399ef9ec82a7f9b0175dddc10419335ecaa74f53028d4f07076e4cc6b4"
+        },
+        {
+          "step": "Reviewer 2 joins",
+          "txHash": "009845f7622d5fa731ef7bbcb126ecb68b7018933962c795780fe721c1df4c1a"
+        },
+        {
+          "step": "Reviewer 1 joins",
+          "txHash": "c7c52cdcb0fce27b672f74b69eca875882824d2577b017c306270674394216ab"
+        },
+        {
+          "step": "Seller hands in the answer",
+          "txHash": "af4a7d3f150d86c5cc0f8fb2efaccde0c94ec9091d0bac1fd7d553075a5d4674"
+        },
+        {
+          "step": "Reviewer 1 votes no",
+          "txHash": "bbe8960826388e03b9987459cc99ac3981ea409f9fd466d778edf941dc067507"
+        },
+        {
+          "step": "Reviewer 2 votes no",
+          "txHash": "f07ac052a87e2f6d333e2c5ec38a30a0d4ea7ea8aedc3a7fcf1c52632b850c5a"
+        },
+        {
+          "step": "The buyer is refunded",
+          "txHash": "271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a"
+        }
+      ]
+    },
+    {
+      "jobId": "22",
+      "code": "c18ad05",
+      "startedFrom": "demo page in headless Chrome, served locally, filmed for the demo video",
+      "seller": "wrong",
+      "votes": [
+        "no",
+        "no"
+      ],
+      "kernelState": "Rejected",
+      "amountXlm": "100",
+      "contractFeesXlm": "0.4060613",
+      "transactions": [
+        {
+          "step": "Accounts made and filled",
+          "txHash": "d2da2e650db61b05f16e95a6eac9326857084771e4edd20af1fc7f94d6980855"
+        },
+        {
+          "step": "Buyer opens the job and locks the money",
+          "txHash": "ba6fcd4b5151ab20c0413eaff333466be2ad0c1c7c44377141e9e60cd0dc129b"
+        },
+        {
+          "step": "Seller approves the reviewers",
+          "txHash": "e59e086210082806db9b60ee7f849e0379c195a3e03ba2fb824bd45a11e87e48"
+        },
+        {
+          "step": "Reviewer 1 joins",
+          "txHash": "e49140ff40d0ec837b6c295335c7d153a3ca030b1371f10bf7c72ac5d67bab89"
+        },
+        {
+          "step": "Reviewer 2 joins",
+          "txHash": "d5c4ee59697c79aa83e582cfa546b83ba7aa3d0c09729fb9da023cba3fee7756"
+        },
+        {
+          "step": "Reviewer 3 joins",
+          "txHash": "b6b57ca334619b2938ec1c6eef6624c78941b6662b3e26c8a4e6df238bee6bcd"
+        },
+        {
+          "step": "Seller hands in the answer",
+          "txHash": "352df3e2dbda3ab273582d4c6787e0e988c338f6f459c04c2f05b18b4c704ffd"
+        },
+        {
+          "step": "Reviewer 1 votes no",
+          "txHash": "2accfa1ab703bb2d871041126e41fa08968bd8b171d2bb9788c46d270cc7ac3c"
+        },
+        {
+          "step": "Reviewer 2 votes no",
+          "txHash": "25998c4ac92fb3d3f4b4ea7f7d5fc4b030c5fa41de1ac5ed1a6b4e307c3b0d3f"
+        },
+        {
+          "step": "The buyer is refunded",
+          "txHash": "9f30f0803a340033b3c4eda546749333164c8d221425236b460b52b5ab3c48cb"
+        }
+      ]
+    }
+  ]
+}

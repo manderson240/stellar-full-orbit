@@ -1,6 +1,6 @@
 import { parseSpec, explainTx, SpecError } from './policy.mjs';
 import { deliverableOf } from './deliverable.mjs';
-import { tally } from './verify.mjs';
+import { tally } from './compare.mjs';
 
 const ZERO = '0x' + '00'.repeat(32);
 

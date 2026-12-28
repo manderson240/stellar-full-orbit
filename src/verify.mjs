@@ -1,44 +1,10 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { deliverableOf } from './deliverable.mjs';
+import { hashProblems, verifySnapshot, compareJob } from './compare.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SNAP = join(ROOT, 'docs', 'snapshot');
-
-/** The committee decision rule, same as the evaluator's `tally`. */
-export function tally(n, threshold, approvals, rejections) {
-  if (approvals >= threshold) return 'completed';
-  if (rejections > n - threshold) return 'rejected';
-  return 'pending';
-}
-
-/** A recorded snapshot must equal the hash written next to it, so an edit to any field shows without the network. */
-export function hashProblems(snap, pinned) {
-  if (snap.fixture) return [];
-  if (!pinned) return ['snapshot hash: no .keccak256 file next to this snapshot'];
-  const got = deliverableOf(snap);
-  return got === pinned ? [] : [`snapshot hash: ${got} is not the recorded ${pinned}, so a field was changed`];
-}
-
-/** Checks one snapshot object. Returns one row per job. A mismatch never throws, it is reported. */
-export function verifySnapshot(snap) {
-  return snap.jobs.map((j) => {
-    const problems = [];
-    let deliverable = 'n/a';
-    if (j.manifest) {
-      deliverable = deliverableOf(j.manifest) === j.workHash ? 'matches' : 'MISMATCH';
-      if (deliverable === 'MISMATCH') problems.push(`deliverable: keccak256 of the manifest is not ${j.workHash}`);
-    } else if (j.workHash) problems.push('deliverable: kernel holds a work hash but no manifest is recorded');
-    let tallyState = 'n/a';
-    if (j.outcome === 'completed' || j.outcome === 'rejected') {
-      const want = tally(j.committeeSize, j.threshold, j.approvals, j.rejections);
-      tallyState = want === j.outcome ? 'matches' : 'MISMATCH';
-      if (tallyState === 'MISMATCH') problems.push(`tally: ${j.approvals} approvals and ${j.rejections} rejections of ${j.committeeSize} at threshold ${j.threshold} give ${want}, chain says ${j.outcome}`);
-    }
-    return { jobId: j.jobId, outcome: j.outcome, deliverable, tally: tallyState, settleTx: j.settleTx ?? 'none, fixture', problems };
-  });
-}
 
 export function loadSnapshots(dir = SNAP) {
   return readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
@@ -66,21 +32,14 @@ export function report(snaps, log = console.log) {
   return bad;
 }
 
-const KERNEL_STATE = { completed: 'Completed', rejected: 'Rejected', declined: 'Rejected', expired: 'Expired', 'expired-after-late-submit': 'Expired' };
-
 /** Recorded (non fixture) jobs only, as [snapshot, job] pairs. */
 export const recordedJobs = (snaps) => snaps.filter(({ snap }) => !snap.fixture).flatMap(({ snap }) => snap.jobs.map((j) => [snap, j]));
 
-const COUNTS = ['threshold', 'approvals', 'rejections'];
-
-/** Compares each recorded job with the kernel (state, work hash) and the evaluator (committee size, vote counts). Returns the problem count. */
+/** Compares each recorded job with the kernel and the evaluator, see compareJob. Returns the problem count. */
 export async function checkLive(snaps, reader, log = console.log) {
   let bad = 0;
   for (const [, j] of recordedJobs(snaps)) {
-    const [job, cfg] = await Promise.all([reader.getJob(j.jobId), reader.getConfig(j.jobId)]);
-    const want = KERNEL_STATE[j.outcome];
-    const ok = job.state === want && (j.workHash ?? null) === (job.workHash ?? null)
-      && cfg.committee.length === j.committeeSize && COUNTS.every((k) => cfg[k] === j[k]);
+    const { ok, job, cfg } = await compareJob(j, reader);
     log(`  live job ${j.jobId}: kernel ${job.state}, snapshot ${j.outcome}, votes ${cfg.approvals} yes ${cfg.rejections} no, ${ok ? 'matches' : 'MISMATCH'}`);
     if (!ok) bad += 1;
   }

@@ -81,7 +81,10 @@ export function keccak256(data) {
   return out;
 }
 
-export const toHex = (bytes) => '0x' + Buffer.from(bytes).toString('hex');
+export const toHex = (bytes) => '0x' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
 /** keccak256 of a string's UTF-8 bytes, as 0x-prefixed hex. */
 export const keccakHex = (text) => toHex(keccak256(new TextEncoder().encode(text)));
+
+/** The reverse of toHex. The 0x prefix is optional. */
+export const fromHex = (hex) => Uint8Array.from(String(hex).replace(/^0x/, '').match(/../g) ?? [], (h) => parseInt(h, 16));

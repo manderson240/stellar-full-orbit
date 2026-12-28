@@ -4,7 +4,7 @@
 **Track**: No theme, any Stellar build
 **Repository**: https://github.com/manderson240/stellar-full-orbit
 
-This is the text I paste into the DoraHacks build form, kept in the repo so it stays in step with the code. Status on 2026-12-23: deployed on Stellar testnet with five recorded jobs that still match the chain. A committee decides on chain whether the money is released, and `npm run verify` checks the jobs against the chain with no key.
+This is the text I paste into the DoraHacks build form, kept in the repo so it stays in step with the code. Status on 2026-12-27: deployed on Stellar testnet. Jobs 2 to 6 are recorded and still match the chain, and the demo page opens new ones. A committee decides on chain whether the money is released, and `npm run verify` checks the jobs against the chain with no key.
 
 ## Form fields
 
@@ -29,13 +29,14 @@ Mike Anderson
 ```
 
 ### Links
+- Demo page: https://manderson240.github.io/stellar-full-orbit/
 - GitHub: https://github.com/manderson240/stellar-full-orbit
 - Organizer page: https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail
 - Architecture diagram: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/architecture_diagram.png
 - Demo video: https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4
-- Kernel contract: https://stellar.expert/explorer/testnet/contract/CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS
-- Evaluator contract: https://stellar.expert/explorer/testnet/contract/CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS
-- Router contract: https://stellar.expert/explorer/testnet/contract/CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2
+- Kernel contract: https://testnet.steexp.com/contract/CARPCOPSY5RUZ6UTCYSPAICCS5KLBAW7MH6PGHKBNANAPDPJCPJBKIZS
+- Evaluator contract: https://testnet.steexp.com/contract/CD2CLL72DYV5W6LHLTLZI3Q7DTB34ZZXR5BDJHLTCBZ737A36YIF2YYS
+- Router contract: https://testnet.steexp.com/contract/CBAKSYFO3HR5EA6L2ZRWATVQCV4CUZPG45GD3ADZEBZNCHCENO6MDQT2
 - Job table with open and settle transaction links: README.md, section Live on testnet
 
 ### Contact
@@ -48,9 +49,11 @@ Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both
 
 ### See it work
 
-- Watch the [demo video](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2 minutes 48 seconds long.
+- **[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop, with no wallet and no install. Each step links its transactions, and a button compares the recorded job with the live chain.
+- **Then run your own job on the same page.** It opens a new job on Stellar testnet with free test money. Pick an honest seller or one who changes the answer, see the same work done again, and cast the reviewers' votes. The contract pays the seller or refunds the buyer, and each step links its transaction. If a step fails or its transaction gets no answer, the page offers Try again, which carries on with the same job. If the first step never ends, reload the page. I recorded six of these live jobs on 27 December 2026, numbers 9 to 12, 15 and 22, four from the page and two with `npm run try`. Two paid the seller and four refunded the buyer.
+- Watch the [demo video](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2 minutes 32 seconds long.
 - Run `npm ci && npm run demo`. It needs Node, but no wallet and no key. It replays five recorded testnet jobs and compares each one's state, work hash and vote counts with the live chain.
-- The five jobs show five different endings: paid, rejected, declined by the seller, expired, and expired after a late delivery. One paid job: [opened](https://stellar.expert/explorer/testnet/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://stellar.expert/explorer/testnet/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
+- Jobs 2 to 6, which `npm run verify` checks, show five different endings: paid, rejected, declined by the seller, expired, and delivered too close to the deadline for a vote. One paid job: [opened](https://testnet.steexp.com/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://testnet.steexp.com/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
 
 ### The problem
 
@@ -73,7 +76,7 @@ Other developers can reuse it. A job on the same stellar-8183 contract can name 
 
 ### What is new
 
-- **Reviewers can repeat the work instead of giving an opinion.** The contract refuses a yes vote for any answer other than the one the seller delivered.
+- **Reviewers can repeat the work, so a vote need not be an opinion.** Nothing forces them to. The contract refuses a yes vote for any answer other than the one the seller delivered.
 - **It adds group decisions to a shared design.** ERC-8183 is a draft standard for paid jobs, and stellar-8183 brings it to Stellar. Its authors list group decisions as something they do not cover. My contract plugs in and adds them, with no change to their contract. Other Stellar escrows use juries or signers, but my repository search on 2026-12-23 found no other project adding reviewers to this one.
 - **One signature opens the whole job.** Four contract calls run under a single approval, using Soroban's nested authorization.
 - **The contract does not depend on the kind of work.** It stores the request and compares fingerprints. Today my programs handle one kind of job, a summary of a Stellar transaction. Another repeatable job needs new seller and reviewer programs, not a new contract.
@@ -87,13 +90,13 @@ The seller asks for payment with x402, the web's "payment required" reply, so a 
 ### Built and tested
 
 - Live on Stellar testnet: the stellar-8183 job contract and my two contracts, one for the reviewers and one for the single signature.
-- My 40 contract tests, the job contract's own 27 and 109 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
+- My 40 contract tests, the job contract's own 27 and 170 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
 - The seller server has completed a job on testnet.
 - MIT licensed, and the README shows how to check the recorded jobs.
 
 ### What is not done yet
 
-This is a testnet build with no users yet and no security audit. I ran every side of the recorded jobs myself, with one key each for buyer and seller, three for reviewers and one that deployed the contracts. The contract cannot prove a reviewer did the work. A buyer who controls enough reviewers can get it free, and a seller who controls enough can be paid for bad work. The seller also sends the answer before the vote. A standard x402 client cannot pay this yet, so a buyer has to open the job on chain, and I have no ready buyer app for that. Reviewers are not paid, and there is no appeal. The README lists more limits.
+This is a testnet build with no users yet and no security audit. I ran every side of the recorded jobs myself. Jobs 2 to 6 used one key each for buyer and seller, three for reviewers and one that deployed the contracts. The live jobs used throwaway accounts. The contract cannot prove a reviewer did the work. A buyer who controls enough reviewers can get it free, and a seller who controls enough can be paid for bad work. The seller also sends the answer before the vote. A standard x402 client cannot pay this yet, so a buyer has to open the job on chain. The demo page does that with test accounts, and I have no buyer app for real wallets. Reviewers are not paid, and there is no appeal. The README lists more limits.
 
 ### What comes next
 

@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deliverableOf } from '../src/deliverable.mjs';
-import { verifySnapshot, loadSnapshots, report, tally, checkLive, main as verifyMain } from '../src/verify.mjs';
+import { verifySnapshot, tally } from '../src/compare.mjs';
+import { loadSnapshots, report, checkLive, main as verifyMain } from '../src/verify.mjs';
 import { main as demoMain } from '../src/demo.mjs';
 import { main as termsMain } from '../src/terms-cli.mjs';
 import { IDS, acct, PENDING, fixtureSnapDir } from './helpers.mjs';
@@ -77,6 +78,7 @@ test('checkLive compares kernel state, work hash and vote counts with each recor
     const changed = async (id) => ({ ...(await getConfig(id)), ...(id === '4' ? change : {}) });
     assert.equal(await checkLive(snaps, { getConfig: changed, getJob }, quiet), 1, JSON.stringify(change));
   }
+  assert.equal(await checkLive(snaps, { getConfig, getJob: async (id) => ({ ...(await getJob(id)), ...(id === '4' ? { workHash: '0x' + 'bb'.repeat(32) } : {}) }) }, quiet), 1, 'work hash alone');
   assert.equal(await checkLive(snaps, reader('Funded', null), quiet), 2);
   assert.equal(await checkLive([{ file: 'f.json', snap: { fixture: true, jobs: snap.jobs } }], reader('Funded', null), quiet), 0, 'a fixture is never read from chain');
 });
@@ -143,4 +145,11 @@ test('npm run terms prints the 402 body once every value is set', () => {
   assert.equal(body.accepts[0].scheme, 'arl-escrow');
   assert.equal(body.accepts[0].extra.committee.length, 3);
   assert.ok(acct(1));
+});
+
+test('a recorded job without a settle transaction is not called a fixture', () => {
+  const snap = JSON.parse(readFileSync(new URL('../docs/snapshot/testnet.json', import.meta.url), 'utf8'));
+  snap.jobs[0].settleTx = null;
+  assert.equal(verifySnapshot(snap)[0].settleTx, 'none recorded');
+  assert.equal(verifySnapshot({ ...snap, fixture: true })[0].settleTx, 'none, fixture');
 });

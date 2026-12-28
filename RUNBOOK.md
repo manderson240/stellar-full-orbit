@@ -65,6 +65,8 @@ It took about 7 minutes on 2026-12-15, because two jobs must pass their 150 seco
 
 It writes `docs/jobs.json` (ids, outcomes, open and settle tx hashes), `docs/snapshot/testnet.json` and its hash in `docs/snapshot/testnet.json.keccak256`. Each job is written once the kernel shows its expected end state. If a job ends any other way, the run stops with an error and does not write it. `docs/jobs.json` says `partial` until all five exist, then `recorded`. A failure keeps the earlier jobs. Run `npm run record-jobs -- --resume` to add only the kinds missing from the file. A job that had started but was not written yet is opened again as a new job. If the CLI sent the closing transaction and then failed, the settle hash can be `null`. Without `--resume` it refuses to run over a jobs.json that already holds jobs. With `--resume` it refuses unless the jobs file and the snapshot name the same network, kernel and evaluator as `docs/deployments.json`.
 
+The demo page also reads `docs/steps.json`. `npm run record-steps` rebuilds it, with its hash in `docs/steps.json.keccak256`, from public Horizon data. It needs no key and sends nothing.
+
 ## 5. Verify and replay
 
 ```
@@ -86,7 +88,7 @@ Expected: `seller listening on http://127.0.0.1:8402/explain`. A request with no
 
 ## 7. Then
 
-Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files or in `docs/serve-check.json`. The one exception is the sha256 of the upstream vectors file, which is pinned in `src/check-vectors.mjs`. After your own deployment the README and the BUIDL file still name my ids, so that test fails until you replace them.
+Commit `docs/deployments.json`, `docs/spec.json`, `docs/jobs.json`, `docs/snapshot/testnet.json` and `docs/snapshot/testnet.json.keccak256` by name. A test checks that every id and hash written in the README, the BUIDL file and this runbook appears in those files, in `docs/serve-check.json` or in `docs/live-runs.json`. The one exception is the sha256 of the upstream vectors file, which is pinned in `src/check-vectors.mjs`. After your own deployment the README and the BUIDL file still name my ids, so that test fails until you replace them.
 
 ## If a CLI call fails
 
