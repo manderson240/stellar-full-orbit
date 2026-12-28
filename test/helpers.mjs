@@ -88,6 +88,83 @@ export class FakeChain {
   }
 }
 
+const SCAN = 20; // ledgers one event answer looks through. The real one takes about 10,000
+
+/**
+ * Several jobs on one chain, each in a FakeChain, for two pages that work on them at the same time.
+ * It refuses what the evaluator refuses, and its events are read in stretches from a ledger or a cursor.
+ * `job`, `cfg`, `votes` and `log` are those of the newest job.
+ */
+export class JobChain {
+  jobs = new Map();
+  seq = 100;
+  events = [];
+  finalized = [];
+  get last() { return [...this.jobs.values()].at(-1); }
+  get job() { return this.last.job; }
+  get cfg() { return this.last.cfg; }
+  get votes() { return this.last.votes; }
+  #did(name, id, member, more = {}) {
+    const txHash = String(++this.seq).padStart(64, '0');
+    if (name) this.events.push({ ledger: this.seq, name, id: String(id), member, txHash, ...more });
+    return { txHash };
+  }
+  #must(ok, code, name) { if (!ok) throw new Error(`Error(Contract, #${code}) ${name}`); }
+  #open(id) {
+    const c = this.jobs.get(String(id));
+    this.#must(!c.cfg.settled, 20, 'Settled');
+    return c;
+  }
+  async now() { return NOW; }
+  async ledger() { return this.seq; }
+  async getJob(id) { return this.jobs.get(String(id)).getJob(); }
+  async getConfig(id) { return this.jobs.get(String(id)).getConfig(); }
+  async open(o) {
+    const c = new FakeChain();
+    await c.open(o);
+    const jobId = String(this.jobs.size + 1);
+    this.jobs.set(jobId, c);
+    return { ...this.#did(), jobId };
+  }
+  async approveCommittee(id) { return this.#did('committee_approved', id); }
+  async accept(id, m) {
+    const c = this.#open(id);
+    this.#must(c.cfg.committee.includes(m), 11, 'NotMember');
+    this.#must(this.events.some((e) => e.name === 'committee_approved' && e.id === String(id)), 13, 'CommitteeNotApproved');
+    this.#must(!c.cfg.accepted.includes(m), 14, 'AlreadyAccepted');
+    await c.accept(id, m);
+    return this.#did('accepted', id, m);
+  }
+  async submit(id, h) { await this.jobs.get(id).submit(id, h); return this.#did(); }
+  async vote(id, m, approve, deliverable, evidence) {
+    const c = this.#open(id);
+    this.#must(c.job.state === 'Submitted', 3, 'BadState');
+    this.#must(c.cfg.accepted.includes(m), 12, 'NotAccepted');
+    this.#must(!c.votes.some((v) => v.m === m), 15, 'AlreadyVoted');
+    this.#must(deliverable === c.job.workHash || (!approve && /^0x0+$/.test(deliverable)), 16, 'WrongDeliverable');
+    await c.vote(id, m, approve, deliverable);
+    c.votes.at(-1).evidence = evidence;
+    return this.#did('voted', id, m, { approve });
+  }
+  async finalize(id) { await this.#open(id).finalize(); this.finalized.push(id); return this.#did(); }
+  #read(from) {
+    const start = typeof from === 'number' ? from : Number(/^at (\d+)$/.exec(from)?.[1] ?? NaN);
+    if (!(start >= 0)) throw new Error(`startLedger must be positive, got ${from}`);
+    if (typeof from === 'number' && from > this.seq) throw new Error('startLedger must be within the ledger range');
+    const end = Math.min(start + SCAN, this.seq + 1);
+    return { cursor: `at ${end}`, events: this.events.filter((e) => e.ledger >= start && e.ledger < end) };
+  }
+  async getApproved(from) {
+    const { cursor, events } = this.#read(from);
+    return { cursor, jobIds: events.filter((e) => e.name === 'committee_approved').map((e) => e.id) };
+  }
+  async getSeat(id, member, from) {
+    const { cursor, events } = this.#read(from);
+    const mine = (name) => events.find((e) => e.name === name && e.id === String(id) && e.member === member) ?? null;
+    return { cursor, joined: mine('accepted'), voted: mine('voted') };
+  }
+}
+
 /** The pending deployments file as committed at the start, for tests that need an undeployed state. */
 export const PENDING = new URL('./fixtures/deployments.pending.json', import.meta.url);
 

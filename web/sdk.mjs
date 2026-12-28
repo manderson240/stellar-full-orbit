@@ -8,4 +8,4 @@ await new Promise((resolve, reject) => {
   document.head.append(s);
 });
 
-export const { rpc, Contract, TransactionBuilder, Account, Networks, scValToNative, nativeToScVal, Address, xdr, BASE_FEE, Keypair, Operation } = globalThis.StellarSdk;
+export const { rpc, Contract, TransactionBuilder, Account, Networks, scValToNative, nativeToScVal, Address, xdr, BASE_FEE, Keypair, Operation, StrKey } = globalThis.StellarSdk;

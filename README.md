@@ -1,14 +1,16 @@
 # Stellar Full Orbit
 
-Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money. If the deadline passes before the money is released, the buyer can get it back.
+Escrow on Stellar for work a buyer cannot judge alone. Both sides agree on a group of reviewers, and the group's vote decides who gets the money. If the deadline passes before the money is released, the buyer can get it back.
 
-**[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop. Each step links its transactions, and a button compares the recorded job with the live chain. Then run your own job on the same page: it opens a new one on testnet, you cast the reviewers' votes, and the contract pays the seller or refunds the buyer. It needs no wallet, no key of yours and no install.
+**[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop. Each step links its transactions, and a button compares the recorded job with the live chain. Then run your own job on the same page: it opens a new one on testnet, you cast the reviewers' votes, and the contract pays the seller or refunds the buyer. It needs no wallet, no key of yours and no install. A second person can take one of the three votes from their own phone or browser, with a key your page never sees.
 
 ## For judges: check it with one command
 
 The page checks the paid job and the rejected one. This command checks all five recorded jobs. No wallet and no key. It needs Node 22.13 or newer and a network connection.
 
 ```
+git clone https://github.com/manderson240/stellar-full-orbit
+cd stellar-full-orbit
 npm ci && npm run demo
 ```
 
@@ -245,7 +247,8 @@ The spec's own section 7 lists four limits.
 | `docs/snapshot/fixture.json` | A FIXTURE built by script from those transactions. It is not a recorded testnet job and the tools print that label. `verify` exits 3 when it is the only thing checked. The recorded jobs are in `docs/snapshot/testnet.json`. |
 | Live RPC reads (`src/rpc.mjs`) | `npm run verify` reads each recorded job from the kernel and the evaluator on the public testnet RPC and compares state, work hash and vote counts with the snapshot. `npm run rpc-check` also ran on 2026-12-15. |
 | Demo page (`index.html`, `web/`) | Real recorded data for jobs 2 and 3. The steps come from `docs/steps.json`, which `npm run record-steps` read from Horizon on 2026-12-27, and from `docs/snapshot/testnet.json`. The button reads one job from the public testnet RPC in the browser, with the same code as `npm run verify`, and compares state, work hash, committee size, threshold, vote counts, amount, buyer and seller. The last three are recorded in `docs/deployments.json`, not in the snapshot. It also checks `docs/steps.json` against its hash file, which is not a signature either, against the snapshot on the fingerprint, the votes and the last transaction, and against `docs/deployments.json` on the money. It does not look up the linked transactions. These two parts are read only. |
-| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. The page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. One person holds every key, so it shows the contract at work and not an independent committee. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. If a step fails or its transaction gets no answer for about 45 seconds, the page offers Try again. That carries on with the same job, after looking for the first transaction so it is never sent twice. Some failures take longer: over a minute if the server hangs before a transaction is sent, and five to six minutes if the network drops a transaction or if reading the chain hangs after the seller hands in. Loading the Stellar code itself has no time limit, so reload the page if step 1 never ends. On 27 December 2026 I recorded six live jobs with it, numbers 9 to 12, 15 and 22. They are not the five jobs that `verify` checks, which are numbers 2 to 6. [Job 9](https://testnet.steexp.com/tx/53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3) paid the seller and [job 10](https://testnet.steexp.com/tx/a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039) refunded the buyer, both from `npm run try`. [Job 11](https://testnet.steexp.com/tx/fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771) ran from the page in a desktop browser, with one no and two yes votes, and paid the seller. [Job 12](https://testnet.steexp.com/tx/5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d) also ran from the page and refunded the buyer. [Job 15](https://testnet.steexp.com/tx/271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a) and [job 22](https://testnet.steexp.com/tx/9f30f0803a340033b3c4eda546749333164c8d221425236b460b52b5ab3c48cb) did the same, and job 22 is the one filmed for the demo. Every transaction of those six is in `docs/live-runs.json`. The other jobs I opened from number 13 on are test runs made while checking the page. In job 19 I blocked an answer on purpose and left the job unfinished. The fee shown at the end counts the contract calls and leaves out the faucet and account setup. |
+| Run your own job (`src/live-job.mjs`, `src/wallet.mjs`, `web/live.mjs`), also `npm run try` | Real transactions on the deployed testnet contracts. Run alone, the page makes five throwaway accounts: the testnet faucet funds the buyer, and the buyer opens the other four. The job is to summarise the transaction that opened them. The page plays the buyer and the seller, does the work again from Horizon data, and you decide the votes. Run alone, one person holds every key, so it shows the contract at work and not an independent committee. For a vote from someone else see the next row. The keys are in memory only. The wrong seller changes the fee in its answer to 1. The tests use a stand in for the network. If a step fails or its transaction gets no answer for about 45 seconds, the page offers Try again. That carries on with the same job, after looking for the first transaction so it is never sent twice. Some failures take longer: over a minute if the server hangs before a transaction is sent, and five to six minutes if the network drops a transaction or if reading the chain hangs after the seller hands in. After a minute without progress the page says so and shows Stop waiting, which lets you start a new job. The job you left may still finish some steps in the background. Loading the Stellar code gives up after 45 seconds and asks you to reload. On 27 December 2026 I recorded six live jobs with it, numbers 9 to 12, 15 and 22. They are not the five jobs that `verify` checks, which are numbers 2 to 6. [Job 9](https://testnet.steexp.com/tx/53a3cd372c2b2fc517c1678f9f64053f83d7fb6a526b922a01a55cc6d80f3eb3) paid the seller and [job 10](https://testnet.steexp.com/tx/a223cc096274bc1dabfca15fcbbe55879381180d5b9757d3791f4e7e76f0d039) refunded the buyer, both from `npm run try`. [Job 11](https://testnet.steexp.com/tx/fb87ce4e2baf15e62b25240d7d2be7a4385fddf56f0364685865bcdeaedd5771) ran from the page in a desktop browser, with one no and two yes votes, and paid the seller. [Job 12](https://testnet.steexp.com/tx/5a1ae3bc96e90db6ff683855e9d91074faa05a62e8319a0da5dc8bd43fb2475d) also ran from the page and refunded the buyer. [Job 15](https://testnet.steexp.com/tx/271418c40bc22b8685f24ea5b627a037f1e4e2e3870b52c2da30f692febaba2a) and [job 22](https://testnet.steexp.com/tx/9f30f0803a340033b3c4eda546749333164c8d221425236b460b52b5ab3c48cb) did the same, and job 22 is the one filmed for the demo. Every transaction of those six is in `docs/live-runs.json`. The other jobs I opened from number 13 on are test runs made while checking the page. I left three of them unfinished on purpose. In job 19 I blocked an answer. In job 31 all three votes are in and I never triggered the refund. There I tested that its reviewer goes on to the next job. In job 33 I dropped the answer to the opening call, and the second try opened no second job. The fee shown at the end counts the contract calls and leaves out the faucet and account setup. |
+| A reviewer in another browser (`web/review.mjs`), on the same page | Real transactions on the same contracts. The second browser makes one key and a link that holds only its public address. The job opened from that link gives that address the first of the three seats, and the job's page has no key for it. The second browser finds the job from the contract's events, joins, reads the request from the contract and the transaction from Horizon, does the work again and shows whether the fingerprints match. Its person then votes, with a transaction it signs itself. The job's page learns of the vote from the chain. If the other person does not come, the job's page can go on without them, and a late vote still counts while the job is open. If the two votes cast there differ, only the other person can decide, so the page waits for them and also offers a new job. The person who runs the job still holds two of the three votes, enough to decide alone, so this shows separate keys and not a neutral committee. On 28 December 2026 I recorded three jobs this way with two tabs of one browser, and I pressed the buttons in all of them. [Job 28](https://testnet.steexp.com/tx/7106f47a73fccbbc595364c37824cfb122d9a0d0d6bc76ab43b28074d9b7bdca) paid the seller. [Job 29](https://testnet.steexp.com/tx/7ce8cbc1d3af1eed2a482faead91700d2a65095860f42ef1152724d347b27081) refunded the buyer. The vote of reviewer 1 is a transaction signed by its own account, [yes](https://testnet.steexp.com/tx/dcf93a1e3c0b263d6a6c3d2aaf496fbf0fbbe143cbc5d7405b98094b728f128a) in the first and [no](https://testnet.steexp.com/tx/32d0df74ede81d9fb53f5f58c49ad361a1c3e7f160f3f2a6f01c215f686a9d82) in the second. In [job 30](https://testnet.steexp.com/tx/cb1a691a91f4b5de472bec1e267671c35c6a251e355f2559128ae8ec27f7cec6) the two votes on the job's page differed, and [the vote of reviewer 1](https://testnet.steexp.com/tx/20b19d367809448d29b56cd624e8616c5335f82fff9c08fec6ca5bbedfeb5313) decided that the seller was paid. All their transactions are in `docs/live-runs.json`. Both tabs must stay open. The key is lost when its tab closes. |
 | Signing and sending (`src/cli.mjs`), `npm run deploy`, `npm run record-jobs` | Ran against testnet on 2026-12-15 and produced `docs/deployments.json`, `docs/jobs.json` and `docs/snapshot/testnet.json`. The recorded jobs were not the first attempt: job 1 was opened earlier with my keys and never finished, see Limits. They shell out to the `stellar` CLI with key aliases and never touch a key. `npm run serve` ran against the deployed contracts on 2026-12-21, see The seller on testnet. |
 | Committee in the five recorded jobs, 2 to 6 | I ran every side: the admin, seller, buyer and three member keys are all mine, and no job had more than two votes. It is a protocol demonstration, not an independent committee |
 
@@ -273,7 +276,7 @@ The Pacta, PassGate and Even rows were read on 2026-12-23. Every other row was r
 | [accensa/accensa-contracts](https://github.com/accensa/accensa-contracts) | Receipt anchoring and a policy bounded refund vault | No | Not mentioned |
 | [SorobanAgents/agentslash](https://github.com/SorobanAgents/agentslash) | Its diagram shows an m-of-n validator vote, but its contract calls `slash_stake` and `release_bond` take one `auditor` address | Not on chain, per its README | Not mentioned |
 
-Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stellar`, `threshold evaluator soroban`, `8183 soroban` and `x402 committee soroban` gave 0 results each, and `8183 stellar` gave only trionlabs/stellar-8183. The control query `stellar escrow` gave 942 results, so the endpoint answers. I also searched the names and one line descriptions of the 800 entries listed for this hackathon that day, and none names ERC-8183 or `arl-escrow`. The wording is "no other public Stellar implementation found by repo search on 2026-12-23". It is not a claim to be first. stellar-8183 is credited as the kernel source. I did not read the code of the other projects, only their READMEs.
+Search on 2026-12-23 through the GitHub repository search API: `arl-escrow stellar`, `threshold evaluator soroban`, `8183 soroban` and `x402 committee soroban` gave 0 results each, and `8183 stellar` gave only trionlabs/stellar-8183. The control query `stellar escrow` gave 942 results, so the endpoint answers. On 2026-12-28 I searched the names and one line descriptions of the 1506 entries listed for this hackathon, my own included, and none names ERC-8183 or `arl-escrow`. In the same search 233 mention escrow, so escrow itself is common here. Several of those also use a verifier, a jury or an arbiter. The wording is "no other public Stellar implementation found by repo search on 2026-12-23". It is not a claim to be first. stellar-8183 is credited as the kernel source. I did not read the code of the other projects, only their READMEs.
 
 ## Market fit
 
@@ -304,7 +307,14 @@ WASM_DIR=/tmp/wasm cargo test --locked -p arl-router fee_report -- --ignored --n
 
 **Why not a shared signature account.** If the reviewers can simply co-sign one payment, a Stellar multisig account is cheaper and simpler. Claimable balances and time bounds can add deadlines without a contract. This design combines a refund that anyone can trigger after expiry with recorded votes on the exact work hash, a committee chosen per job and no new account.
 
-**Why Stellar, and what is missing.** A service that already speaks `arl-escrow` on Base can reuse the same fields and flow on Stellar. Its policy aware clients would still refuse the zero bond and challenge window, see Conformance. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
+**Why Stellar.** Three things about the network and one existing contract shape this design.
+
+- One signature opens a job. Soroban passes a buyer's approval down through nested contract calls, so `router.open` creates the job, sets the reviewers and locks the money in one transaction. The `arl-escrow` spec lists needing several transactions as a limit, see Spec limits on Stellar.
+- The escrow holds XLM itself. Fees are paid in the same coin, so a buyer needs no second token to start.
+- A group can decide quickly. Job 2 went from opened to paid in 55 seconds, with two reviewers voting in between, each in a transaction of their own. I held every key, so this is the speed of the network and not of people.
+- An open source job contract for Stellar already existed. stellar-8183 gives each job one address that decides, and leaves how it decides to others. This puts a group behind that address without changing the contract.
+
+**What is missing.** A service that already speaks `arl-escrow` on Base can reuse the same fields and flow on Stellar. Its policy aware clients would still refuse the zero bond and challenge window, see Conformance. A team that adopted the stellar-8183 kernel gets a threshold evaluator for it.
 
 The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 2026-12-15, read through the GitHub API. Its five distinct commenters are the author (armanalabsai), a second implementer on Base (kemppelinvestments-del for AgentKoin), two independent checkers (TheAliphant replayed an AgentKoin job, babyblueviper1 recomputed the arl-evidence vectors) and zambodotdev, who reviewed the spec. It has 0 mentions of Stellar or Soroban. There is no paying customer and no stated Stellar demand.
 
@@ -315,9 +325,9 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 170 |
+| Node | `npm test` | 219 |
 
-The Node suite covers the demo page's steps, its check and the job a visitor runs, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
+The Node suite covers the demo page's steps, its check, the job a visitor runs and the reviewer in another browser, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
 ## Limits
 
@@ -329,7 +339,7 @@ The Node suite covers the demo page's steps, its check and the job a visitor run
 - Opening each of jobs 2 to 8 cost more than the work it paid for. The five jobs of 2026-12-15 cost about 13.8 million stroops each against a price of 10 million, and jobs 7 and 8 cost 107776396 and 30388300. Settling job 7 cost 61970753 more, so that 1 XLM job cost about 17 XLM in those two transactions. Market fit gives the job size where the cost makes sense.
 - The `X-ARL-Job` header is not signed. Job ids are public, so someone else can send a funded job's header first. They get the answer. The buyer then gets a 409 while the job is still Funded, and a 402 once the work is submitted.
 - A standard x402 client cannot pay this scheme. A buyer has to open the job on chain with `router.open` or the four separate calls. In this repository only `npm run record-jobs`, `npm run try` and the demo page do that, each for accounts it controls. `src/buyer.mjs` checks terms and answers and never opens or funds a job.
-- Only the seller has a start command. I ship no command that starts a buyer or a member on its own, and the served seller is set up for one request with one fixed member list.
+- Only the seller has a start command. I ship no command that starts a buyer or a member on its own. The demo page can act as one reviewer for a job opened from its link. The served seller is set up for one request with one fixed member list.
 - After `expires_at` the kernel lets anyone refund a Funded or Submitted job. A job submitted near expiry can be refunded while votes are open. The seller refuses to submit unless `now + voteWindow + margin < expires_at`, the evaluator refuses `accept` and `vote` past `expires_at`, and the test `accept_and_vote_are_refused_past_expiry_and_the_kernel_refund_wins` shows the refund winning.
 - My design choice: the vote window starts at the first `vote`, because the kernel stores no submit time. A submitted job that nobody votes on can only be refunded by the kernel's `claim_refund` after expiry.
 - My design choice: `spec_hash` is stored as given and the contract does not check it against the spec bytes. The hash function is not pinned, and I would rather state no check than an unproven one. The seller compares it with the hash in its terms. Neither the seller nor my member code checks it against the spec bytes, so a buyer can put a different transaction in the bytes under the same hash, and the seller explains that one for the same price.
@@ -358,7 +368,7 @@ The Node suite covers the demo page's steps, its check and the job a visitor run
 
 ## Prior work
 
-The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed on 2026-12-15. Jobs 2 to 6 ran that day, jobs 7 and 8 on 2026-12-21, and jobs 9 to 12, 15 and 22 on 2026-12-27.
+The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed on 2026-12-15. Jobs 2 to 6 ran that day, jobs 7 and 8 on 2026-12-21, jobs 9 to 12, 15 and 22 on 2026-12-27, and jobs 28 to 30 on 2026-12-28.
 
 Work this build uses that existed before the start:
 
@@ -389,46 +399,48 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | src/horizon.mjs | 10 |
 | src/jcs.mjs | 22 |
 | src/keccak.mjs | 90 |
-| src/live-job.mjs | 102 |
+| src/live-job.mjs | 136 |
 | src/loc.mjs | 25 |
 | src/member.mjs | 85 |
 | src/policy.mjs | 54 |
 | src/record-jobs.mjs | 180 |
 | src/record-steps.mjs | 70 |
 | src/rpc-check.mjs | 16 |
-| src/rpc.mjs | 79 |
+| src/rpc.mjs | 100 |
 | src/seller.mjs | 136 |
 | src/serve.mjs | 45 |
 | src/terms-cli.mjs | 19 |
 | src/terms.mjs | 90 |
 | src/try.mjs | 79 |
 | src/verify.mjs | 83 |
-| src/wallet.mjs | 127 |
+| src/wallet.mjs | 157 |
 | test/adapters.test.mjs | 252 |
 | test/buyer.test.mjs | 68 |
 | test/check-vectors.test.mjs | 49 |
 | test/docs.test.mjs | 44 |
 | test/hash.test.mjs | 40 |
-| test/helpers.mjs | 99 |
+| test/helpers.mjs | 176 |
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/live-job.test.mjs | 128 |
-| test/live-page.test.mjs | 266 |
+| test/live-page.test.mjs | 358 |
 | test/member.test.mjs | 94 |
 | test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
 | test/record-steps.test.mjs | 58 |
+| test/review.test.mjs | 752 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 155 |
-| test/wallet.test.mjs | 194 |
-| web/style.css | 91 |
-| web/live.mjs | 166 |
-| web/page.mjs | 110 |
+| test/wallet.test.mjs | 288 |
+| web/style.css | 95 |
+| web/live.mjs | 257 |
+| web/page.mjs | 113 |
+| web/review.mjs | 229 |
 | web/sdk.mjs | 11 |
 | web/story.mjs | 157 |
-| index.html | 80 |
-| total | 6335 |
+| index.html | 97 |
+| total | 7779 |
 
 ## Future roadmap
 

@@ -6,7 +6,7 @@ import { FakeChain, fixtureTxs, acct } from './helpers.mjs';
 
 const TX = fixtureTxs.find((t) => t.fee_charged !== '1');
 
-function setUp({ over = {}, connect } = {}) {
+function setUp({ over = {}, connect, ...times } = {}) {
   const chain = new FakeChain();
   let n = 0;
   const tx = (p) => Promise.resolve(p).then(() => ({ txHash: String(++n).padStart(64, '0') }));
@@ -18,7 +18,7 @@ function setUp({ over = {}, connect } = {}) {
   const seen = [];
   const states = [];
   const tools = { wallet, reader: chain, fetchTx: async (_s, h) => (h === TX.hash ? TX : { fee_charged: '100' }), sleep: async () => {} };
-  const live = createLive({ connect: connect ?? (async () => tools), paint: (s) => { states.push({ ...s, job: s.job && { ...s.job, votes: [...s.job.votes] } }); seen.push({ phase: s.phase, ...liveView(s) }); } });
+  const live = createLive({ ...times, connect: connect ?? (async () => tools), paint: (s) => { states.push({ ...s, job: s.job && { ...s.job, votes: [...s.job.votes] } }); seen.push({ phase: s.phase, ...liveView(s) }); } });
   return { chain, live, seen, states, tools, last: () => seen.at(-1) };
 }
 
@@ -26,7 +26,7 @@ test('an honest job on the page: matching table, two yes votes, the seller is pa
   const { live, seen, last } = setUp();
   await live.start(true);
   assert.match(last().now, /Job 1 is live and 100 XLM is in escrow/);
-  assert.match(last().ask, /Reviewer 1 of 3/);
+  assert.match(last().ask, /^The fingerprints match\. Reviewer 1 of 3/);
   assert.match(last().work, /The fingerprints match\./);
   assert.doesNotMatch(last().work, /different/);
   assert.ok(last().canVote && !last().canStart);
@@ -46,6 +46,7 @@ test('a changed answer on the page: the fee and the fingerprint differ, two no v
   await live.start(false);
   assert.equal(last().work.match(/class="bad"/g).length, 2);
   assert.match(last().work, /The fingerprints differ/);
+  assert.match(last().ask, /^The fingerprints differ\. Reviewer 1 of 3/); // the buttons can cover the rows that differ
   await live.vote(false);
   await live.vote(false);
   assert.match(last().now, /the buyer got 100 XLM back/);
@@ -165,6 +166,8 @@ test('the picture follows the job: money, reviewers and votes', async () => {
   assert.ok(seen.includes('escrow joined joined joined'));
   assert.ok(seen.includes('escrow no yes yes'));
   assert.equal(seen.at(-1), 'seller no yes yes');
+  const paid = states.findIndex((s) => s.txs.some((t) => t.label === 'The seller is paid'));
+  assert.ok(!states[paid].end && seen[paid].startsWith('seller')); // before the end is read back
   assert.equal(liveScene({ phase: 'idle', txs: [] }), null);
   assert.equal(liveScene({ phase: 'failed', reload: true, txs: [] }), null);
   const refund = setUp();
@@ -191,6 +194,95 @@ test('only Try again looks like the next step while a job is stuck', async () =>
   assert.equal($('live-honest').className, '');
 });
 
+const never = () => new Promise(() => {});
+const ms = (n) => new Promise((r) => setTimeout(r, n));
+
+test('Stellar code that never loads ends in a message', async () => {
+  const { live, last } = setUp({ connect: never, loadMs: 20 });
+  await live.start(true);
+  assert.equal(last().phase, 'failed');
+  assert.match(last().now, /could not load its Stellar code \(no answer in 0\.02 seconds\)\. Reload/);
+});
+
+test('a long wait says so and can be left, and the job left behind changes nothing later', async () => {
+  for (const [step, words] of [['approveCommittee', /Still on step 3 of 7/], ['vote', /Still sending the vote/], ['finalize', /Still moving the money/]]) {
+    const { live, chain, tools, last, seen } = setUp({ slowMs: 20 });
+    const real = tools.wallet[step];
+    let go;
+    tools.wallet[step] = (...a) => new Promise((r) => { go = () => r(real(...a)); });
+    const open = live.start(true);
+    const rest = step === 'approveCommittee' ? open : open.then(() => live.vote(true)).then(() => live.vote(true));
+    await ms(60);
+    assert.match(last().now, words, step);
+    assert.ok(last().canLeave && !last().canRetry && !last().canStart, step);
+    live.leave();
+    assert.equal(last().phase, 'left', step);
+    assert.ok(last().canStart && !last().canLeave && !last().canVote, step);
+    const painted = seen.length;
+    const sent = chain.log.length;
+    go();
+    await rest;
+    assert.equal(seen.length, painted, `${step}: the old job painted again`);
+    assert.ok(chain.log.length <= sent + (step === 'approveCommittee' ? 5 : 1), `${step}: ${chain.log}`); // steps already on their way
+    tools.wallet[step] = real;
+    await live.start(true);
+    assert.equal(last().phase, 'voting', step);
+    assert.equal(last().canLeave, false, step);
+  }
+});
+
+test('a step that fails after its job was left does not stop the next job', async () => {
+  for (const step of ['approveCommittee', 'vote', 'finalize']) {
+    const { live, tools, last } = setUp({ slowMs: 20 });
+    const real = tools.wallet[step];
+    let fail;
+    tools.wallet[step] = () => new Promise((_, no) => { fail = () => no(new Error('late failure')); });
+    const open = live.start(true);
+    const rest = step === 'approveCommittee' ? open : open.then(() => live.vote(true)).then(() => live.vote(true));
+    await ms(60);
+    live.leave();
+    tools.wallet[step] = real;
+    await live.start(true);
+    fail();
+    await rest;
+    assert.equal(last().phase, 'voting', step);
+    assert.doesNotMatch(last().now, /late failure/, step);
+  }
+});
+
+test('when only the reading back is slow, the page does not say the money is still moving', async () => {
+  const { live, chain, last } = setUp({ slowMs: 20 });
+  const real = chain.getJob.bind(chain);
+  const opening = setUp({ slowMs: 20 });
+  opening.chain.getJob = never;
+  opening.live.start(true);
+  await live.start(true);
+  await live.vote(true);
+  chain.getJob = never;
+  live.vote(true);
+  await ms(60);
+  assert.match(last().now, /The money has moved\. Still reading how the job ended/);
+  assert.match(opening.last().now, /Every step is on the chain\. Still reading the job back/);
+  live.leave();
+  opening.live.leave();
+  chain.getJob = real;
+});
+
+test('a wait that moves on starts counting again, and nobody can leave before it is long', async () => {
+  const { live, seen, tools, last } = setUp({ slowMs: 60 });
+  const real = tools.wallet.accept;
+  tools.wallet.approveCommittee = ((f) => async (id) => { await ms(40); return f(id); })(tools.wallet.approveCommittee);
+  tools.wallet.accept = async (id, m) => { await ms(40); return real(id, m); };
+  const going = live.start(true);
+  live.leave();
+  assert.equal(last().phase, 'opening');
+  await going;
+  assert.equal(last().phase, 'voting');
+  assert.equal(seen.filter((v) => v.canLeave).length, 0);
+  await ms(80);
+  assert.equal(last().canLeave, false); // waiting for the visitor is not a slow network
+});
+
 test('leaving a stuck job for a new one works', async () => {
   const { live, tools, last } = setUp();
   await live.start(true);
@@ -215,7 +307,7 @@ test('while it opens, the status line counts the steps, and only waiting shows a
 
 test('the result and the errors are placed where the vote buttons were: after the table, before the start buttons', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const at = ['live-work', 'live-now', 'live-end', 'live-votes', 'live-retry', 'live-stage', 'live-start', 'live-txs'].map((id) => page.indexOf(`id="${id}"`));
+  const at = ['live-work', 'live-now', 'live-end', 'live-votes', 'live-retry', 'live-leave', 'live-stage', 'live-start', 'live-txs'].map((id) => page.indexOf(`id="${id}"`));
   assert.ok(at.every((x) => x > 0));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
 });
@@ -247,7 +339,7 @@ test('the buttons: start is enabled, vote buttons appear in turn, Yes pays and N
     let rebuilt = 0;
     const el = (id) => {
       let html = '';
-      return { hidden: ['live-votes', 'live-retry'].includes(id), textContent: '', scrollIntoView() {}, getBoundingClientRect: () => ({ top: 9 }), disabled: true, focus() { focused += 1; }, insertAdjacentHTML(_w, h) { html += h; }, get innerHTML() { return html; }, set innerHTML(v) { if (id === 'live-txs' && html) rebuilt += 1; html = v; } };
+      return { hidden: ['live-votes', 'live-retry', 'live-leave'].includes(id), textContent: '', scrollIntoView() {}, getBoundingClientRect: () => ({ top: 9 }), disabled: true, focus() { focused += 1; }, insertAdjacentHTML(_w, h) { html += h; }, get innerHTML() { return html; }, set innerHTML(v) { if (id === 'live-txs' && html) rebuilt += 1; html = v; } };
     };
     const $ = (id) => (made[id] ??= el(id));
     mountLive({ $, connect: async () => tools });

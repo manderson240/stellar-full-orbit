@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
-import { createWallet } from '../src/wallet.mjs';
+import { createReviewer, createWallet } from '../src/wallet.mjs';
 import { fromHex, toHex } from '../src/keccak.mjs';
-import { ctr } from './helpers.mjs';
+import { openJob } from '../src/live-job.mjs';
+import { ctr, fixtureTxs } from './helpers.mjs';
+
+const TX = fixtureTxs[0];
 
 const [KERNEL, EVALUATOR, ROUTER] = [ctr(2), ctr(3), ctr(8)];
 const H = (n) => '0x' + n.repeat(32);
@@ -191,4 +194,95 @@ test('the faucet: a miss for money that arrived is fine, no money is said plainl
   await assert.rejects(walletOn(empty).fund(), /faucet gave no money: transaction status NOT_FOUND/);
   const down = Object.assign(fakeServer(), { fundAddress: miss, getAccount: async () => { throw new Error('socket closed'); } });
   await assert.rejects(walletOn(down).fund(), /^WalletError: socket closed/);
+});
+
+test('a guest gets the first seat, an account but no key here, and is not opened twice', async () => {
+  const guest = Keypair.random().publicKey();
+  const s = fakeServer({ returns: null });
+  const real = s.getAccount;
+  s.getAccount = async (a) => { if (a === guest) throw new Error('Account not found'); return real(a); };
+  const w = walletOn(s, { guest });
+  assert.deepEqual([w.committee[0], w.committee.length, new Set(w.committee).size], [guest, 3, 3]);
+  await w.fund();
+  assert.deepEqual(s.sent[0].operations.map((o) => o.destination), [w.seller, ...w.committee]);
+  await assert.rejects(w.vote('9', guest, true, H('55'), H('55')), /no key for/);
+  await assert.rejects(w.accept('9', guest), /no key for/);
+  s.getAccount = real;
+  const again = walletOn(s, { guest });
+  await again.fund();
+  assert.deepEqual(s.sent[1].operations.map((o) => o.destination), [again.seller, ...again.committee.slice(1)]);
+  assert.throws(() => walletOn(s, { guest: guest.slice(0, -1) + (guest.endsWith('A') ? 'B' : 'A') }), /typing error/);
+});
+
+test('a reviewer in another browser signs accept and vote with a key of their own', async () => {
+  const s = fakeServer({ returns: null });
+  let ms = 0;
+  const [r, other] = [0, 0].map(() => createReviewer({ server: s, evaluator: EVALUATOR, sleep: async (t) => { ms += t; }, clock: () => ms }));
+  assert.notEqual(r.address, other.address);
+  await r.accept('9');
+  await r.vote('9', false, H('00'), H('44'));
+  assert.deepEqual(s.sent.map(decoded).map((c) => [c.fn, c.by, c.contract, c.args[1]]), [['accept', r.address, EVALUATOR, r.address], ['vote', r.address, EVALUATOR, r.address]]);
+  for (const tx of s.sent) assert.ok(Keypair.fromPublicKey(r.address).verify(tx.hash(), sigOf(tx)));
+  assert.deepEqual(Object.keys(r).sort(), ['accept', 'address', 'vote']);
+});
+
+test('a lost answer is not taken for a different call: the vote on job 1 is not the join of job 2', async () => {
+  const s = fakeServer({ answers: Array(400).fill('silent') });
+  let ms = 0;
+  const me = createReviewer({ server: s, evaluator: EVALUATOR, sleep: async (t) => { ms += t; }, clock: () => ms });
+  await assert.rejects(me.vote('1', true, H('55'), H('55')), /is unknown/);
+  const real = s.getTransaction;
+  s.getTransaction = async () => ({ status: 'SUCCESS', latestLedgerCloseTime: s.clock });
+  await me.accept('2');
+  assert.deepEqual(s.sent.map((t) => decoded(t).fn), ['vote', 'accept']);
+  s.getTransaction = real;
+});
+
+test('a funding whose answer was lost is found again, even when the guest has an account by then', async () => {
+  const s = fakeServer({ answers: Array(400).fill('silent') });
+  const guest = Keypair.random().publicKey();
+  let known = false;
+  const get = s.getAccount;
+  s.getAccount = async (a) => { if (a === guest && !known) throw new Error('not found'); return get(a); };
+  const w = walletOn(s, { guest });
+  await assert.rejects(w.fund(), /is unknown/);
+  known = true;
+  s.getTransaction = async () => ({ status: 'SUCCESS', latestLedgerCloseTime: s.clock });
+  await w.fund();
+  assert.equal(s.sent.length, 1);
+});
+
+test('Try again after a lost answer finds each step again, and never opens or funds a second job', async () => {
+  // The real wallet under the real job code, on a ledger clock that moves on. The answer to each step in turn is lost.
+  const FN = ['fund', 'open', 'approve_committee', 'submit'];
+  for (const lost of FN) {
+    const s = fakeServer();
+    let silent = false;
+    const fnOf = (tx) => (tx.operations[0].type === 'createAccount' ? 'fund' : decoded(tx).fn);
+    const send = s.sendTransaction;
+    s.sendTransaction = async (tx) => { silent = silent || (fnOf(tx) === lost && s.sent.filter((x) => fnOf(x) === lost).length === 0); return send(tx); };
+    s.getTransaction = async () => { if (silent) throw new Error('no route'); return { status: 'SUCCESS', latestLedgerCloseTime: s.clock, returnValue: nativeToScVal(9n, { type: 'u64' }) }; };
+    const wallet = walletOn(s);
+    const stop = () => { throw new Error('far enough'); };
+    const steps = new Map();
+    const go = () => openJob({ wallet, honest: true, steps, sleep: async () => {}, fetchTx: async (_s, hash) => ({ ...TX, hash }), reader: { now: async () => (s.clock += 60), getJob: stop, getConfig: stop } });
+    await assert.rejects(go(), /is unknown/, lost);
+    silent = false;
+    await assert.rejects(go(), /could not be read/, lost);
+    for (const fn of FN) assert.equal(s.sent.filter((x) => fnOf(x) === fn).length, 1, `${fn} after a lost ${lost}`);
+  }
+});
+
+test('a call to open that surely failed gets a new expiry on the next try, and a lost answer keeps the old one', async () => {
+  for (const unknown of [true, false]) {
+    const asked = [];
+    let now = 1000;
+    const wallet = { buyer: 'b', seller: 's', committee: [], fund: async () => ({ txHash: TX.hash }),
+      open: async (o) => { asked.push(o.expiresAt); throw Object.assign(new Error('refused'), { unknown }); } };
+    const steps = new Map();
+    const go = () => openJob({ wallet, honest: true, steps, sleep: async () => {}, reader: { now: async () => (now += 60) } });
+    await assert.rejects(go(), /refused/);
+    await assert.rejects(go(), /refused/);
+    assert.equal(asked[1] - asked[0], unknown ? 0 : 60);
+  }
 });

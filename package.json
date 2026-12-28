@@ -8,7 +8,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --test --test-timeout=60000 \"test/*.test.mjs\"",
     "check-vectors": "node src/check-vectors.mjs",
     "terms": "node src/terms-cli.mjs",
     "verify": "node src/verify.mjs",

@@ -61,6 +61,27 @@ export function createReader({ url = RPC_URL, kernel, evaluator, server = new rp
       const [c, spec] = await Promise.all([call(evaluator, 'get', [u64(id)]), call(evaluator, 'get_spec', [u64(id)])]);
       return mapConfig(c, spec);
     },
+    async ledger() { return (await server.getLatestLedger()).sequence; },
+    /**
+     * Committee contract events with one of the names, then by topic. `from` is a ledger, or the cursor of an earlier answer.
+     * One answer looks through about 10,000 ledgers, some 14 hours, and may be empty. Its cursor is where to go on.
+     */
+    async getEvents(names, topics, from) {
+      const filters = [{ type: 'contract', contractIds: [evaluator], topics: names.map((name) => [xdr.ScVal.scvSymbol(name), ...topics].map((t) => (t === '*' ? t : t.toXDR('base64')))) }];
+      const got = await server.getEvents({ filters, ...(typeof from === 'number' ? { startLedger: from } : { cursor: from }) });
+      return { cursor: got.cursor, events: got.events.map((e) => ({ name: scValToNative(e.topic[0]), txHash: e.txHash, jobId: String(scValToNative(e.topic[1])), value: scValToNative(e.value) })) };
+    },
+    /** Jobs whose seller has approved the reviewers since `from`. */
+    async getApproved(from) {
+      const { cursor, events } = await this.getEvents(['committee_approved'], ['*'], from);
+      return { cursor, jobIds: events.map((e) => e.jobId) };
+    },
+    /** What one reviewer did on one job in the stretch after `from`: the transactions, and the vote. Null for not there. */
+    async getSeat(id, member, from) {
+      const { cursor, events } = await this.getEvents(['accepted', 'voted'], [u64(id), new Address(member).toScVal()], from);
+      const [joined, voted] = ['accepted', 'voted'].map((name) => events.find((e) => e.name === name));
+      return { cursor, joined: joined ? { txHash: joined.txHash } : null, voted: voted ? { txHash: voted.txHash, approve: voted.value.approve } : null };
+    },
     async getToken(contractId) { return call(contractId, 'get_token'); },
     /** Wasm hash of a deployed contract, 0x and 64 hex digits. Throws for a built in asset contract. */
     async getWasmHash(contractId) {
