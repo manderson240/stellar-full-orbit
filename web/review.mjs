@@ -10,7 +10,7 @@ import { EXPLORER, esc, print, xlm } from './story.mjs';
 const ZERO = '0x' + '00'.repeat(32);
 const MOOD = { loading: 'busy', ready: 'busy', joining: 'busy', joined: 'busy', sending: 'busy', voted: 'busy', done: 'result', failed: 'trouble', stuck: 'trouble', refused: 'trouble' };
 const STARTS = ['idle', 'failed'];
-const OPEN = ['Funded', 'Submitted'];
+const OPEN = ['Open', 'Funded', 'Submitted'];
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const short = (e) => String(e?.message ?? e).split('\n')[0].slice(0, 240);
 
@@ -33,7 +33,7 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
     for (const jobId of left) {
       const job = await read(jobId);
       if (job?.state === 'Submitted') queue.push(jobId);
-      if (job && job.state !== 'Funded') left = left.filter((id) => id !== jobId);
+      if (job && (job.state === 'Submitted' || !OPEN.includes(job.state))) left = left.filter((id) => id !== jobId);
     }
     try {
       const got = await reader.getApproved(from);
@@ -122,14 +122,13 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
         }
       }
       await look();
+      await sleep(pollMs); // before the choice below, so nobody can press a button between leaving this job and showing the next
       // Whoever runs the job may have left it for a new one. A vote that is asked for, or on its way, comes first, and so does a second try.
       if (queue.length && (['joined', 'voted'].includes(s.phase) || (s.phase === 'stuck' && s.fails > 1))) {
         if (s.phase !== 'voted') leave(jobId, s.phase === 'stuck');
-        await sleep(pollMs); // two jobs that take turns while reads fail still ask at the normal pace
         return;
       }
       if (queue.length && !s.more) set({ more: true });
-      await sleep(pollMs);
     }
   }
 
@@ -149,11 +148,11 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
     },
     async vote(approve) {
       if (s.phase !== 'voting') return;
-      const { workHash, redone } = s.check;
+      const { jobId, check: { workHash, redone } } = s; // a second try is for this job too
       const cast = async () => {
         set({ phase: 'sending' });
         try {
-          const step = await tools.reviewer.vote(s.jobId, approve, approve ? workHash : ZERO, redone);
+          const step = await tools.reviewer.vote(jobId, approve, approve ? workHash : ZERO, redone);
           set({ ...sent(`You vote ${approve ? 'yes' : 'no'}`, step), phase: 'voted', mine: approve });
         } catch (e) {
           // Try again sends the same vote, because the first one may have landed after all.

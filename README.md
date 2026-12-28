@@ -325,7 +325,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 216 |
+| Node | `npm test` | 219 |
 
 The Node suite covers the demo page's steps, its check, the job a visitor runs and the reviewer in another browser, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -368,7 +368,7 @@ The Node suite covers the demo page's steps, its check, the job a visitor runs a
 
 ## Prior work
 
-The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed on 2026-12-15. Jobs 2 to 6 ran that day, jobs 7 and 8 on 2026-12-21, and jobs 9 to 12, 15 and 22 on 2026-12-27.
+The hackathon counts work from 2026-12-14 16:00Z. Every commit in this repository is later. The first is `ecfef67` at 2026-12-15T04:31:47Z. List them all with `git log --format='%h %aI %s'`. The contracts were deployed on 2026-12-15. Jobs 2 to 6 ran that day, jobs 7 and 8 on 2026-12-21, jobs 9 to 12, 15 and 22 on 2026-12-27, and jobs 28 to 30 on 2026-12-28.
 
 Work this build uses that existed before the start:
 
@@ -428,7 +428,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
 | test/record-steps.test.mjs | 58 |
-| test/review.test.mjs | 695 |
+| test/review.test.mjs | 752 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 155 |
@@ -436,11 +436,11 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | web/style.css | 95 |
 | web/live.mjs | 257 |
 | web/page.mjs | 113 |
-| web/review.mjs | 230 |
+| web/review.mjs | 229 |
 | web/sdk.mjs | 11 |
 | web/story.mjs | 157 |
 | index.html | 97 |
-| total | 7723 |
+| total | 7779 |
 
 ## Future roadmap
 

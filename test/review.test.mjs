@@ -5,6 +5,7 @@ import { createLive, guestHtml, guestOf, liveScene, liveView, mountLive } from '
 import { createReview, mountReview, reviewView } from '../web/review.mjs';
 import { deliverableOf } from '../src/deliverable.mjs';
 import { explainTx, parseSpec } from '../src/policy.mjs';
+import { readGuest } from '../src/live-job.mjs';
 import { createReader } from '../src/rpc.mjs';
 import { JobChain, acct, ctr, fixtureTxs } from './helpers.mjs';
 
@@ -616,6 +617,62 @@ test('the reviewer: a vote that failed twice is asked for again after the job th
   await when(() => t.chain.jobs.get('2').cfg.accepted.includes(GUEST) && /^Job 1 .*Your vote is next/.test(t.theirs().now));
   await t.other.vote(true);
   assert.equal(t.chain.jobs.get('1').votes[0].m, GUEST);
+});
+
+test('the reviewer: a second try pressed while the page is about to move on never reaches the next job', async () => {
+  const t = setUp();
+  const { vote } = t.reviewer;
+  const { getApproved } = t.chain;
+  const calls = [];
+  const shown = new Set(); // the jobs on the screen while the second try is on its way
+  let [view, stage, late] = [null, 'one', null];
+  t.chain.getApproved = async (from) => { const got = await getApproved.call(t.chain, from); if (got.jobIds.includes('2')) stage = 'two'; return got; };
+  t.reviewer.vote = async (id, ...a) => {
+    calls.push([id, a[0]]);
+    if (calls.length === 3) return new Promise((_, no) => { late = () => no(new Error('no route')); });
+    if (calls.length < 3) throw new Error('no route');
+    return vote(id, ...a);
+  };
+  const other = createReview({
+    pollMs: 2, connect: async () => ({ reviewer: t.reviewer, reader: t.chain, fetchTx: async () => TX }),
+    sleep: async (n) => { if (stage === 'two') { stage = 'pressed'; other.retry(); } await idle(n); },
+    paint: (s) => { view = s; if (stage === 'pressed') shown.add(s.jobId); if (stage === 'late' && s.phase === 'stuck') { stage = 'end'; other.retry(); } },
+  });
+  other.start();
+  await when(() => view?.phase === 'ready');
+  await t.live.start(true, GUEST);
+  await when(() => view.phase === 'voting');
+  await other.vote(false);
+  await other.retry();
+  await t.chain.open({ budget: '1', expiresAt: 9e9, specHash: '0x' + '22'.repeat(32), committee: [GUEST, acct(23), acct(24)], threshold: 2, voteWindow: 60 });
+  await t.chain.approveCommittee('2');
+  await when(() => late);
+  await ms(20); // room for a page that moves on too early
+  assert.deepEqual([...shown], ['1']);
+  stage = 'late';
+  late();
+  await when(() => calls.length === 4);
+  assert.deepEqual(calls, [['1', false], ['1', false], ['1', false], ['1', false]]);
+});
+
+test('the reviewer: a job without money in it is not called refunded', async () => {
+  const t = setUp();
+  const { getJob } = t.chain;
+  t.chain.getJob = async (id) => ({ ...(await getJob.call(t.chain, id)), state: 'Open' });
+  t.other.start();
+  await when(() => t.theirs()?.phase === 'ready');
+  await t.chain.open({ budget: '1', expiresAt: 9e9, specHash: '0x' + '22'.repeat(32), committee: [GUEST, acct(23), acct(24)], threshold: 2, voteWindow: 60 });
+  await t.chain.approveCommittee('1');
+  await when(() => t.theirs().phase === 'joined');
+  await ms(20);
+  assert.ok(!t.seen.some((v) => /got/.test(v.now)));
+});
+
+test('a step of the other reviewer that is read twice is listed once', async () => {
+  const job = { jobId: '1', from: 1, votes: [], txs: [] };
+  const reader = { getSeat: async () => ({ cursor: 2, joined: { txHash: 'j' }, voted: null }) };
+  for (let i = 0; i < 2; i++) assert.equal(await readGuest({ wallet: { committee: [GUEST], guest: GUEST }, reader, job }), false);
+  assert.equal(job.txs.length, 1);
 });
 
 test('the reviewer: two open jobs whose terms cannot be read are asked about at the normal pace', async () => {
