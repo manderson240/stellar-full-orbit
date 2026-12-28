@@ -166,6 +166,8 @@ test('the picture follows the job: money, reviewers and votes', async () => {
   assert.ok(seen.includes('escrow joined joined joined'));
   assert.ok(seen.includes('escrow no yes yes'));
   assert.equal(seen.at(-1), 'seller no yes yes');
+  const paid = states.findIndex((s) => s.txs.some((t) => t.label === 'The seller is paid'));
+  assert.ok(!states[paid].end && seen[paid].startsWith('seller')); // before the end is read back
   assert.equal(liveScene({ phase: 'idle', txs: [] }), null);
   assert.equal(liveScene({ phase: 'failed', reload: true, txs: [] }), null);
   const refund = setUp();

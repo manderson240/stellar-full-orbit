@@ -39,13 +39,13 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
       const got = await reader.getApproved(from);
       from = got.cursor;
       approved.push(...got.jobIds);
-      while (approved.length) {
-        const cfg = await reader.getConfig(approved[0]);
-        const jobId = approved.shift();
-        if (cfg.committee.includes(reviewer.address)) queue.push(jobId);
-      }
     } catch {
-      // Testnet did not answer. The cursor and the list say where to go on.
+      // Testnet did not answer. The cursor says where to go on.
+    }
+    for (const jobId of approved.splice(0)) {
+      const cfg = await reader.getConfig(jobId).catch(() => null);
+      if (!cfg) approved.push(jobId); // looked at again next time, and it does not hold up the jobs after it
+      else if (cfg.committee.includes(reviewer.address)) queue.push(jobId);
     }
   }
 
@@ -208,6 +208,7 @@ export function mountReview({ $, connect, page, copy = (t) => navigator.clipboar
     if (pressed) $('review-now').focus({ preventScroll: true });
     if ($('review-now').textContent !== v.now) $('review-now').textContent = v.now;
     $('review-now').className = `now ${v.mood}`;
+    if (!v.canRetry && globalThis.document?.activeElement === $('review-again')) $('review-now').focus({ preventScroll: true });
     $('review-begin').hidden = !v.canStart;
     $('review-share').hidden = !v.link;
     $('review-link').value = v.link;

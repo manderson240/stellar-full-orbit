@@ -13,9 +13,9 @@ This is the text I paste into the DoraHacks build form, kept in the repo so it s
 Stellar Full Orbit
 ```
 
-### Brief description (144 characters)
+### Brief description (145 characters)
 ```text
-Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money.
+Escrow on Stellar for work a buyer cannot judge alone. Both sides agree on a group of reviewers, and the group's vote decides who gets the money.
 ```
 
 ### Tags
@@ -45,7 +45,7 @@ Mike Anderson
 
 ## Description
 
-Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money.
+Escrow on Stellar for work a buyer cannot judge alone. Both sides agree on a group of reviewers, and the group's vote decides who gets the money.
 
 ### See it work
 
@@ -94,7 +94,7 @@ The seller asks for payment with x402, the web's "payment required" reply, so a 
 ### Verification
 
 - Live on Stellar testnet: the stellar-8183 job contract and my two contracts, one for the reviewers and one for the single signature.
-- My 40 contract tests, the job contract's own 27 and 214 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
+- My 40 contract tests, the job contract's own 27 and 216 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
 - The seller server has completed a job on testnet.
 - MIT licensed, and the README shows how to check the recorded jobs.
 

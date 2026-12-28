@@ -38,11 +38,12 @@ function setUp({ over = {}, review = {} } = {}) {
   const fetchTx = async (_s, h) => (h === TX.hash ? TX : { fee_charged: '100' });
   const [host, theirs] = [[], []];
   const states = [];
-  const live = createLive({ pollMs: 2, pause: idle, connect: async (guest) => ({ wallet: walletFor(guest), reader: chain, fetchTx, sleep: async () => {} }), paint: (s) => { states.push(s); host.push({ phase: s.phase, ...liveView(s) }); } });
+  const connect = async (guest) => ({ wallet: walletFor(guest), reader: chain, fetchTx, sleep: async () => {} });
+  const live = createLive({ pollMs: 2, pause: idle, connect, paint: (s) => { states.push(s); host.push({ phase: s.phase, ...liveView(s) }); } });
   const reviewer = { address: GUEST, accept: (id) => chain.accept(id, GUEST), vote: (id, ...a) => chain.vote(id, GUEST, ...a), ...review };
   const other = createReview({ pollMs: 2, sleep: idle, connect: async () => ({ reviewer, reader: chain, fetchTx }), paint: (s) => theirs.push({ phase: s.phase, ...reviewView(s, 'https://x.example/') }) });
-  const again = () => createLive({ pollMs: 2, pause: idle, connect: async (guest) => ({ wallet: walletFor(guest), reader: chain, fetchTx, sleep: async () => {} }), paint: () => {} });
-  return { chain, again, live, other, reviewer, signed, states, host: () => host.at(-1), theirs: () => theirs.at(-1), seen: theirs };
+  const again = () => createLive({ pollMs: 2, pause: idle, connect, paint: () => {} });
+  return { chain, connect, again, live, other, reviewer, signed, states, host: () => host.at(-1), theirs: () => theirs.at(-1), seen: theirs };
 }
 
 test('the link carries the address and nothing else, and a cut link is refused', () => {
@@ -639,4 +640,56 @@ test('the reviewer: two open jobs whose terms cannot be read are asked about at 
   assert.ok(reads < 200, `${reads} reads of the terms and ${waits.length} pauses`);
   const most = Math.max(...waits.slice(1).map(([, n], i) => n - waits[i][1]));
   assert.ok(most <= 3, `${most} reads of the terms without a pause`);
+});
+
+test('the reviewer: a job whose terms never load does not hold up the jobs after it', async () => {
+  const t = setUp();
+  const { getConfig } = t.chain;
+  t.chain.getConfig = async (id) => { if (id === '1') throw new Error('busy'); return getConfig.call(t.chain, id); };
+  t.other.start();
+  await when(() => t.theirs()?.phase === 'ready');
+  for (const [id, hash] of [['1', '22'], ['2', '33']]) {
+    await t.chain.open({ budget: '1', expiresAt: 9e9, specHash: '0x' + hash.repeat(32), committee: [GUEST, acct(23), acct(24)], threshold: 2, voteWindow: 60 });
+    await t.chain.approveCommittee(id);
+  }
+  await when(() => /^You joined job 2/.test(t.theirs().now));
+  t.chain.getConfig = getConfig;
+  await when(() => /^You joined job 1/.test(t.theirs().now)); // and it is still taken once it can be read
+});
+
+test('keyboard focus stays on the page when the button under it goes away', async () => {
+  const before = globalThis.document;
+  try {
+    const page = (hidden) => {
+      const made = {};
+      return (id) => (made[id] ??= { id, hidden: hidden.includes(id), textContent: '', innerHTML: '', className: '', focus() { globalThis.document.activeElement = made[id]; }, scrollIntoView() {}, insertAdjacentHTML() {}, getBoundingClientRect: () => ({ top: 1 }) });
+    };
+    globalThis.document = {};
+    const t = setUp();
+    t.chain.getSeat = never; // this page asks once and does not keep the test run open
+    let $ = page(['live-votes', 'live-retry', 'live-leave', 'live-wait']);
+    mountLive({ $, connect: t.connect, where: { hash: `#with=${GUEST}` }, on: () => {} });
+    await $('live-honest').onclick();
+    assert.equal($('live-wait').hidden, false);
+    $('live-skip').focus();
+    $('live-skip').onclick();
+    assert.equal(globalThis.document.activeElement.id, 'live-now');
+
+    const u = setUp();
+    u.reviewer.accept = async () => { throw new Error('no route'); };
+    $ = page(['review-share', 'review-votes', 'review-retry']);
+    mountReview({ $, pollMs: 2, sleep: idle, page: '', connect: async () => ({ reviewer: u.reviewer, reader: u.chain, fetchTx: async () => TX }) });
+    $('review-start').onclick();
+    await when(() => !$('review-share').hidden);
+    await u.live.start(true, GUEST);
+    await when(() => !$('review-retry').hidden);
+    $('review-again').focus();
+    await u.live.skip();
+    await u.live.vote(true);
+    await u.live.vote(true);
+    await when(() => $('review-retry').hidden);
+    assert.equal(globalThis.document.activeElement.id, 'review-now');
+  } finally {
+    if (before === undefined) delete globalThis.document; else globalThis.document = before;
+  }
 });

@@ -1,6 +1,6 @@
 # Stellar Full Orbit
 
-Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both sides agreed on votes, and the vote decides who gets the money. If the deadline passes before the money is released, the buyer can get it back.
+Escrow on Stellar for work a buyer cannot judge alone. Both sides agree on a group of reviewers, and the group's vote decides who gets the money. If the deadline passes before the money is released, the buyer can get it back.
 
 **[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop. Each step links its transactions, and a button compares the recorded job with the live chain. Then run your own job on the same page: it opens a new one on testnet, you cast the reviewers' votes, and the contract pays the seller or refunds the buyer. It needs no wallet, no key of yours and no install. A second person can take one of the three votes from their own phone or browser, with a key your page never sees.
 
@@ -323,7 +323,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 214 |
+| Node | `npm test` | 216 |
 
 The Node suite covers the demo page's steps, its check, the job a visitor runs and the reviewer in another browser, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -421,24 +421,24 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/job-header.test.mjs | 33 |
 | test/keeper.test.mjs | 86 |
 | test/live-job.test.mjs | 128 |
-| test/live-page.test.mjs | 356 |
+| test/live-page.test.mjs | 358 |
 | test/member.test.mjs | 94 |
 | test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
 | test/record-steps.test.mjs | 58 |
-| test/review.test.mjs | 642 |
+| test/review.test.mjs | 695 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 155 |
 | test/wallet.test.mjs | 288 |
 | web/style.css | 95 |
-| web/live.mjs | 256 |
+| web/live.mjs | 257 |
 | web/page.mjs | 113 |
-| web/review.mjs | 229 |
+| web/review.mjs | 230 |
 | web/sdk.mjs | 11 |
 | web/story.mjs | 157 |
 | index.html | 97 |
-| total | 7666 |
+| total | 7723 |
 
 ## Future roadmap
 

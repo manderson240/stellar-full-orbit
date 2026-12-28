@@ -132,7 +132,7 @@ export function createLive({ connect, paint, slowMs = SLOW, loadMs = LOAD, pollM
 export function liveScene({ phase, txs, job, end, reload }) {
   if (phase === 'idle' || reload) return null;
   const has = (label) => txs.some((t) => t.label.startsWith(label));
-  const coin = end ? (end.paid ? 'seller' : 'buyer') : has('Buyer opens the job and locks the money') ? 'escrow' : 'buyer';
+  const coin = end ? (end.paid ? 'seller' : 'buyer') : has('The seller is paid') ? 'seller' : has('The buyer is refunded') ? 'buyer' : has('Buyer opens the job and locks the money') ? 'escrow' : 'buyer';
   const seats = [0, 1, 2].map((i) => {
     const vote = job?.votes[i];
     return vote === undefined ? (has(`Reviewer ${i + 1} joins`) ? 'joined' : 'empty') : vote ? 'yes' : 'no';
@@ -214,6 +214,7 @@ export function mountLive({ $, connect, draw = () => {}, where = globalThis.loca
     $('live-start').hidden = !v.canStart;
     $('live-honest').className = v.canRetry ? 'quiet' : ''; // one dark button at a time
     $('live-guest').hidden = !v.canStart; // it is about the next job
+    if (!v.canSkip && globalThis.document?.activeElement === $('live-skip')) $('live-now').focus({ preventScroll: true });
     $('live-wait').hidden = !v.canSkip;
     $('live-votes').hidden = !v.canVote;
     $('live-retry').hidden = !v.canRetry;
