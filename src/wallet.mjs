@@ -25,7 +25,7 @@ const addr = (a) => new Address(a).toScVal();
 
 /** Sends for any of the accounts made here. */
 function createSender({ server, sleep = pause, clock = Date.now, pollMs = 1000, retryMs = 3000, tries = 5 }) {
-  const unknown = new Map(); // by account: the last transaction whose answer never came
+  const unknown = new Map(); // by account: the last transaction whose answer never came, and what it does
 
   /** The answer for one sent transaction, or null once the ledger clock says it can no longer land. */
   async function landed(txHash, maxTime) {
@@ -50,21 +50,22 @@ function createSender({ server, sleep = pause, clock = Date.now, pollMs = 1000, 
    * normal: the node read has not caught up with the last transaction yet, or two visitors opened a
    * job in the same ledger, and the second simulation named a job id that is now taken.
    */
-  async function send(who, operations, { contractCall = true } = {}) {
+  async function send(who, operations, { contractCall = true, what = operations.map((op) => op.toXDR('base64')).join() } = {}) {
     let last;
     const id = who.publicKey();
     const wait = async (txHash, maxTime) => {
-      unknown.set(id, [txHash, maxTime]);
+      unknown.set(id, [txHash, maxTime, what]);
       const got = await landed(txHash, maxTime); // throws while the answer is still unknown
       unknown.delete(id);
       return got;
     };
     const done = (txHash, got) => ({ txHash, out: got.returnValue ? scValToNative(got.returnValue) : null });
-    // Calling again after an unknown answer: that transaction may have landed, so look before sending another.
+    // After an unknown answer: that transaction may have landed, so look before sending another. Only the same call may take its result.
     if (unknown.has(id)) {
-      const [txHash, maxTime] = unknown.get(id);
-      const got = await wait(txHash, maxTime);
-      if (got?.status === 'SUCCESS') return done(txHash, got);
+      const [txHash, maxTime, before] = unknown.get(id);
+      const got = await landed(txHash, maxTime);
+      unknown.delete(id);
+      if (got?.status === 'SUCCESS' && before === what) return done(txHash, got);
     }
     for (let i = 0; i < tries; i++) {
       if (i > 0) await sleep(retryMs);
@@ -137,7 +138,7 @@ export function createWallet({ server, kernel, evaluator, router, guest = null, 
       // A reviewer from an earlier job already has an account, and opening it twice would fail.
       const known = guest && await server.getAccount(guest).then(() => true, () => false);
       const accounts = [seller.publicKey(), ...committee].filter((id) => !(known && id === guest)).map((destination) => Operation.createAccount({ destination, startingBalance }));
-      return send(buyer, accounts, { contractCall: false }).catch((e) => { throw refused && /account not found/i.test(e.message) ? new WalletError(`the testnet faucet gave no money: ${refused.message}`) : e; });
+      return send(buyer, accounts, { contractCall: false, what: 'fund' }).catch((e) => { throw refused && /account not found/i.test(e.message) ? new WalletError(`the testnet faucet gave no money: ${refused.message}`) : e; });
     },
     async open({ client, provider, budget, expiresAt, taskHash, specUri, spec, specHash, committee, threshold, voteWindow }) {
       const r = await call(signer(client), router, 'open', [

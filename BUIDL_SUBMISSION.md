@@ -94,7 +94,7 @@ The seller asks for payment with x402, the web's "payment required" reply, so a 
 ### Built and tested
 
 - Live on Stellar testnet: the stellar-8183 job contract and my two contracts, one for the reviewers and one for the single signature.
-- My 40 contract tests, the job contract's own 27 and 193 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
+- My 40 contract tests, the job contract's own 27 and 205 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
 - The seller server has completed a job on testnet.
 - MIT licensed, and the README shows how to check the recorded jobs.
 

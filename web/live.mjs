@@ -22,6 +22,9 @@ export function within(promise, ms) {
 /** The reviewer's address in a page link: null without one, '' for a broken one. */
 export const guestOf = (hash) => (/^#with=/.test(hash) ? hash.match(/^#with=(G[A-Z2-7]{55})$/)?.[1] ?? '' : null);
 
+/** Both votes of this page are cast and they differ, so only the guest can decide. */
+const split = ({ phase, seat }) => phase === 'waiting' && seat < 0;
+
 /** @param {{connect:(guest:string|null) => Promise<{wallet:object, reader:object, fetchTx:Function}>, paint:(state:object) => void}} o */
 export function createLive({ connect, paint, slowMs = SLOW, loadMs = LOAD, pollMs = 3000, pause = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   let s = { phase: 'idle', txs: [] };
@@ -65,7 +68,8 @@ export function createLive({ connect, paint, slowMs = SLOW, loadMs = LOAD, pollM
   /** After any vote: pay out if it is decided, otherwise ask for the next one. */
   async function next() {
     if (standing(s.job) !== 'pending') return pay();
-    set({ seat: nextSeat(tools.wallet, s.job), phase: 'voting' });
+    const seat = nextSeat(tools.wallet, s.job);
+    set({ seat, phase: seat < 0 ? 'waiting' : 'voting' });
   }
   async function pay() {
     const mine = run;
@@ -78,6 +82,7 @@ export function createLive({ connect, paint, slowMs = SLOW, loadMs = LOAD, pollM
     }
   }
   async function cast(approve) {
+    if (standing(s.job) !== 'pending') return pay(); // the guest decided it while this vote was stuck
     const mine = run;
     set({ phase: 'sending' });
     try {
@@ -93,9 +98,9 @@ export function createLive({ connect, paint, slowMs = SLOW, loadMs = LOAD, pollM
   return {
     /** Every start makes new accounts, so a job that stopped half way never blocks the next one. */
     async start(honest, guest = null) {
-      if (!STARTS.includes(s.phase)) return;
+      if (!STARTS.includes(s.phase) && !split(s)) return;
       const mine = ++run;
-      set({ phase: 'opening', txs: [], job: null, end: null, error: null, guest });
+      set({ phase: 'opening', txs: [], job: null, seat: null, end: null, error: null, guest });
       try {
         tools = await within(connect(guest), loadMs);
       } catch (e) {
@@ -109,7 +114,7 @@ export function createLive({ connect, paint, slowMs = SLOW, loadMs = LOAD, pollM
     },
     /** Stops waiting for the reviewer in the other browser. Their vote still counts if it lands in time. */
     skip() {
-      if (s.phase === 'waiting') set({ phase: 'voting' });
+      if (s.phase === 'waiting' && !split(s)) set({ phase: 'voting' });
     },
     async retry() {
       if (s.phase === 'stuck') await again();
@@ -148,7 +153,7 @@ export function liveView({ phase, txs, job, seat, guest, end, error, reload, slo
   }[phase] : {
     idle: '',
     opening: `Opening your job on Stellar testnet, ${step}. This usually takes about half a minute.`,
-    waiting: `Job ${job?.jobId} is live and ${xlm(job?.budget ?? 0)} is in escrow. ${txs.some((t) => t.label.startsWith('Reviewer 1 joins')) ? 'Reviewer 1 has joined from another browser and votes first.' : 'Waiting for reviewer 1 to join from the other browser.'} Their vote shows up here by itself.`,
+    waiting: seat < 0 ? `Your two votes on job ${job.jobId} differ, so reviewer 1 decides. Their vote shows up here by itself. You can also leave this job and start a new one.` : `Job ${job?.jobId} is live and ${xlm(job?.budget ?? 0)} is in escrow. ${txs.some((t) => t.label.startsWith('Reviewer 1 joins')) ? 'Reviewer 1 has joined from another browser and votes first.' : 'Waiting for reviewer 1 to join from the other browser.'} Their vote shows up here by itself.`,
     voting: `Job ${job?.jobId} is live and ${xlm(job?.budget ?? 0)} is in escrow. ${theirs}It is your turn.`,
     sending: 'Sending the vote…',
     settling: 'The vote is decided. Moving the money…',
@@ -160,10 +165,10 @@ export function liveView({ phase, txs, job, seat, guest, end, error, reload, slo
   return {
     now,
     mood: MOOD[phase] ?? '',
-    canStart: STARTS.includes(phase) && !reload,
+    canStart: (STARTS.includes(phase) || split({ phase, seat })) && !reload,
     canRetry: phase === 'stuck',
     canLeave: Boolean(slow),
-    canSkip: phase === 'waiting',
+    canSkip: phase === 'waiting' && seat >= 0,
     canVote: phase === 'voting',
     ask: phase === 'voting' ? `The fingerprints ${job.workHash === job.redone ? 'match' : 'differ'}. Reviewer ${seat + 1} of 3: should the seller be paid?` : '',
     txs: txs.map((t) => `<li><a href="${EXPLORER}${esc(t.txHash)}" target="_blank" rel="noopener noreferrer">${esc(t.label)}<span>${esc(print(t.txHash))}</span></a></li>`).join(''),

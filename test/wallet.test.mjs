@@ -222,3 +222,29 @@ test('a reviewer in another browser signs accept and vote with a key of their ow
   for (const tx of s.sent) assert.ok(Keypair.fromPublicKey(r.address).verify(tx.hash(), sigOf(tx)));
   assert.deepEqual(Object.keys(r).sort(), ['accept', 'address', 'vote']);
 });
+
+test('a lost answer is not taken for a different call: the vote on job 1 is not the join of job 2', async () => {
+  const s = fakeServer({ answers: Array(400).fill('silent') });
+  let ms = 0;
+  const me = createReviewer({ server: s, evaluator: EVALUATOR, sleep: async (t) => { ms += t; }, clock: () => ms });
+  await assert.rejects(me.vote('1', true, H('55'), H('55')), /is unknown/);
+  const real = s.getTransaction;
+  s.getTransaction = async () => ({ status: 'SUCCESS', latestLedgerCloseTime: s.clock });
+  await me.accept('2');
+  assert.deepEqual(s.sent.map((t) => decoded(t).fn), ['vote', 'accept']);
+  s.getTransaction = real;
+});
+
+test('a funding whose answer was lost is found again, even when the guest has an account by then', async () => {
+  const s = fakeServer({ answers: Array(400).fill('silent') });
+  const guest = Keypair.random().publicKey();
+  let known = false;
+  const get = s.getAccount;
+  s.getAccount = async (a) => { if (a === guest && !known) throw new Error('not found'); return get(a); };
+  const w = walletOn(s, { guest });
+  await assert.rejects(w.fund(), /is unknown/);
+  known = true;
+  s.getTransaction = async () => ({ status: 'SUCCESS', latestLedgerCloseTime: s.clock });
+  await w.fund();
+  assert.equal(s.sent.length, 1);
+});

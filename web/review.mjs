@@ -8,7 +8,7 @@ import { EXPLORER, esc, print, xlm } from './story.mjs';
 // else opens. Everything it knows about the job comes from the chain and from Horizon. No DOM above mountReview.
 
 const ZERO = '0x' + '00'.repeat(32);
-const MOOD = { loading: 'busy', ready: 'busy', joining: 'busy', joined: 'busy', sending: 'busy', voted: 'busy', done: 'result', failed: 'trouble', stuck: 'trouble' };
+const MOOD = { loading: 'busy', ready: 'busy', joining: 'busy', joined: 'busy', sending: 'busy', voted: 'busy', done: 'result', failed: 'trouble', stuck: 'trouble', refused: 'trouble' };
 const STARTS = ['idle', 'failed'];
 const OPEN = ['Funded', 'Submitted'];
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -18,58 +18,78 @@ const short = (e) => String(e?.message ?? e).split('\n')[0].slice(0, 240);
 export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loadMs = 45_000 }) {
   let s = { phase: 'idle', txs: [] };
   let tools;
-  let again;
+  let again; // what Try again does
   let from; // where to read on for approved jobs
-  let todo = [];
+  const approved = []; // jobs not looked at yet
+  const queue = []; // jobs that name this reviewer
   const set = (over) => { s = { ...s, ...over }; paint(s); };
-  const stuck = (error, repeat) => { again = repeat; set({ phase: 'stuck', error }); };
   const sent = (label, { txHash }) => ({ txs: [...s.txs, { label, txHash }] });
 
-  /** The next job that names this reviewer. */
-  async function find() {
+  /** Looks once for new jobs that name this reviewer. */
+  async function look() {
     const { reviewer, reader } = tools;
-    for (;;) {
-      try {
-        const got = await reader.getApproved(from);
-        from = got.cursor;
-        todo.push(...got.jobIds);
-        while (todo.length) {
-          const cfg = await reader.getConfig(todo[0]);
-          const jobId = todo.shift();
-          if (cfg.committee.includes(reviewer.address)) return jobId;
-        }
-      } catch {
-        // Testnet did not answer. The cursor and the list say where to go on.
+    try {
+      const got = await reader.getApproved(from);
+      from = got.cursor;
+      approved.push(...got.jobIds);
+      while (approved.length) {
+        const cfg = await reader.getConfig(approved[0]);
+        const jobId = approved.shift();
+        if (cfg.committee.includes(reviewer.address)) queue.push(jobId);
       }
-      await sleep(pollMs);
+    } catch {
+      // Testnet did not answer. The cursor and the list say where to go on.
     }
   }
 
   /** Takes jobs one after the other, so the same link works again for the next one. */
   async function serve() {
-    const jobId = await find();
-    set({ jobId, txs: [], check: null, mine: undefined, end: null });
-    await join(jobId);
-  }
-
-  async function join(jobId) {
-    set({ phase: 'joining', jobId });
-    try {
-      set({ ...sent('You join the job', await tools.reviewer.accept(jobId)), phase: 'joined' });
-    } catch (e) {
-      return stuck(`Joining job ${jobId} is not confirmed: ${short(e)}.`, () => join(jobId));
+    for (;;) {
+      while (!queue.length) {
+        await look();
+        if (!queue.length) await sleep(pollMs);
+      }
+      const jobId = queue.shift();
+      set({ jobId, txs: [], check: null, mine: undefined, end: null, more: false });
+      if (await join(jobId)) await follow(jobId);
     }
-    await follow(jobId);
   }
 
-  /** Does the work when the seller has answered, then waits for the end. */
+  /** Shows how the job ended, if it did. */
+  function ended(job) {
+    if (!job || OPEN.includes(job.state)) return false;
+    set({ phase: 'done', end: { paid: job.state === 'Completed', budget: job.budget } });
+    return true;
+  }
+  const read = (jobId) => tools.reader.getJob(jobId).catch(() => null);
+
+  /** True once this reviewer is in. False when the job is over, or another one came while this one was stuck. */
+  async function join(jobId) {
+    for (;;) {
+      set({ phase: 'joining' });
+      if (ended(await read(jobId))) return false;
+      try {
+        set({ ...sent('You join the job', await tools.reviewer.accept(jobId)), phase: 'joined' });
+        return true;
+      } catch (e) {
+        if (ended(await read(jobId))) return false;
+        let pressed = false;
+        const press = new Promise((r) => { again = () => { pressed = true; r(); }; });
+        set({ phase: 'stuck', error: `Joining job ${jobId} is not confirmed: ${short(e)}.` });
+        while (!pressed && !queue.length) {
+          await Promise.race([press, sleep(pollMs)]);
+          if (!pressed) await look();
+        }
+        if (!pressed) return false;
+      }
+    }
+  }
+
+  /** Does the work when the seller has answered, then waits for the end or for a newer job. */
   async function follow(jobId) {
     for (;;) {
-      const job = await tools.reader.getJob(jobId).catch(() => null);
-      if (job && !OPEN.includes(job.state) && s.phase !== 'sending') {
-        set({ phase: 'done', end: { paid: job.state === 'Completed', budget: job.budget } });
-        return serve();
-      }
+      const job = await read(jobId);
+      if (s.phase !== 'sending' && ended(job)) return;
       if (job?.state === 'Submitted' && !s.check) {
         try {
           const cfg = await tools.reader.getConfig(jobId);
@@ -77,10 +97,14 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
           const mine = explainTx(asked, cfg.specHash, await until(() => tools.fetchTx(asked.source, asked.tx_hash), Boolean, 'the transaction to summarise', sleep));
           set({ phase: 'voting', budget: job.budget, check: { mine, redone: deliverableOf(mine), workHash: job.workHash } });
         } catch (e) {
-          if (e instanceof SpecError) return set({ phase: 'failed', error: `Job ${jobId} asks for work this page cannot check (${e.message}), so it did not vote.` });
+          if (e instanceof SpecError) return set({ phase: 'refused', error: `Job ${jobId} asks for work this page cannot check (${e.message}), so it did not vote. The same link works for another job.` });
           // Anything else is read again on the next round.
         }
       }
+      await look();
+      // Whoever runs the job may have left it for a new one. A vote that is asked for, or on its way, comes first.
+      if (queue.length && ['joined', 'voted', 'stuck'].includes(s.phase)) return;
+      if (queue.length && !s.more) set({ more: true });
       await sleep(pollMs);
     }
   }
@@ -109,7 +133,8 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
           set({ ...sent(`You vote ${approve ? 'yes' : 'no'}`, step), phase: 'voted', mine: approve });
         } catch (e) {
           // Try again sends the same vote, because the first one may have landed after all.
-          stuck(`Your vote is not confirmed: ${short(e)}.`, cast);
+          again = cast;
+          set({ phase: 'stuck', error: `Your vote is not confirmed: ${short(e)}.` });
         }
       };
       await cast();
@@ -120,7 +145,7 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
   };
 }
 
-export function reviewView({ phase, address, jobId, budget, check, txs, mine, end, error }, page = '') {
+export function reviewView({ phase, address, jobId, budget, check, txs, mine, end, error, more }, page = '') {
   const same = check && check.workHash === check.redone;
   return {
     now: {
@@ -129,15 +154,16 @@ export function reviewView({ phase, address, jobId, budget, check, txs, mine, en
       ready: 'You are ready. Open the link above in the browser that runs the job. This tab joins by itself, so keep it open.',
       joining: `Job ${jobId} names you as a reviewer. Joining…`,
       joined: `You joined job ${jobId}. Waiting for the seller’s answer…`,
-      voting: `Job ${jobId} has ${xlm(budget ?? 0)} in escrow. Your vote is next.`,
+      voting: `Job ${jobId} has ${xlm(budget ?? 0)} in escrow. Your vote is next.${more ? ' Another job is waiting for you after this one.' : ''}`,
       sending: 'Sending your vote…',
       voted: `Your ${mine ? 'yes' : 'no'} is on the chain. Waiting for the other reviewers. You can close this tab if you like.`,
       done: `Job ${jobId}: ${end?.paid ? 'the seller got' : 'the buyer got'} ${xlm(end?.budget ?? 0)}${end?.paid ? '' : ' back'}.${mine === undefined ? ' It was decided without your vote.' : ''} The same link works for another job while this tab is open.`,
       failed: error,
       stuck: error,
+      refused: error,
     }[phase],
     mood: MOOD[phase] ?? '',
-    link: address && (phase === 'ready' || phase === 'done') ? `${page}#with=${address}` : '',
+    link: address && ['ready', 'done', 'refused'].includes(phase) ? `${page}#with=${address}` : '',
     canStart: STARTS.includes(phase),
     canVote: phase === 'voting',
     canRetry: phase === 'stuck',

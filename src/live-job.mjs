@@ -79,14 +79,15 @@ export function standing(job) {
   return tally(3, THRESHOLD, yes, job.votes.filter((v) => v === false).length);
 }
 
-/** The next reviewer whose key is in this wallet and who has not voted. */
+/** The next reviewer whose key is in this wallet and who has not voted, or -1. */
 export const nextSeat = (wallet, job) => wallet.committee.findIndex((m, i) => m !== wallet.guest && job.votes[i] === undefined);
 
 /** Reads from the chain what the guest did, and adds what is new to the job. True once their vote is known. */
 export async function readGuest({ wallet, reader, job, say = () => {} }) {
   const seat = wallet.committee.indexOf(wallet.guest);
   if (seat < 0 || job.votes[seat] !== undefined) return true;
-  const { joined, voted } = await reader.getSeat(job.jobId, wallet.guest, job.from);
+  const { cursor, joined, voted } = await reader.getSeat(job.jobId, wallet.guest, job.from);
+  job.from = cursor; // the next read goes on from here
   const add = (label, { txHash }) => {
     if (job.txs.some((t) => t.txHash === txHash)) return;
     const step = { label: `Reviewer ${seat + 1} ${label}, from another browser`, txHash };

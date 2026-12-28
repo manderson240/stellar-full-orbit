@@ -62,22 +62,25 @@ export function createReader({ url = RPC_URL, kernel, evaluator, server = new rp
       return mapConfig(c, spec);
     },
     async ledger() { return (await server.getLatestLedger()).sequence; },
-    /** Committee contract events by name, then by topic. `from` is a ledger, or the cursor of an earlier answer. */
-    async getEvents(name, topics, from) {
-      const filters = [{ type: 'contract', contractIds: [evaluator], topics: [[xdr.ScVal.scvSymbol(name), ...topics].map((t) => (t === '*' ? t : t.toXDR('base64')))] }];
+    /**
+     * Committee contract events with one of the names, then by topic. `from` is a ledger, or the cursor of an earlier answer.
+     * One answer looks through about 10,000 ledgers, some 14 hours, and may be empty. Its cursor is where to go on.
+     */
+    async getEvents(names, topics, from) {
+      const filters = [{ type: 'contract', contractIds: [evaluator], topics: names.map((name) => [xdr.ScVal.scvSymbol(name), ...topics].map((t) => (t === '*' ? t : t.toXDR('base64')))) }];
       const got = await server.getEvents({ filters, ...(typeof from === 'number' ? { startLedger: from } : { cursor: from }) });
-      return { cursor: got.cursor, events: got.events.map((e) => ({ txHash: e.txHash, jobId: String(scValToNative(e.topic[1])), value: scValToNative(e.value) })) };
+      return { cursor: got.cursor, events: got.events.map((e) => ({ name: scValToNative(e.topic[0]), txHash: e.txHash, jobId: String(scValToNative(e.topic[1])), value: scValToNative(e.value) })) };
     },
     /** Jobs whose seller has approved the reviewers since `from`. */
     async getApproved(from) {
-      const { cursor, events } = await this.getEvents('committee_approved', ['*'], from);
+      const { cursor, events } = await this.getEvents(['committee_approved'], ['*'], from);
       return { cursor, jobIds: events.map((e) => e.jobId) };
     },
-    /** What one reviewer did on one job since ledger `from`: the transactions, and the vote. Null for not yet. */
+    /** What one reviewer did on one job in the stretch after `from`: the transactions, and the vote. Null for not there. */
     async getSeat(id, member, from) {
-      const topics = [u64(id), new Address(member).toScVal()];
-      const [joined, voted] = await Promise.all(['accepted', 'voted'].map(async (name) => (await this.getEvents(name, topics, from)).events[0] ?? null));
-      return { joined: joined && { txHash: joined.txHash }, voted: voted && { txHash: voted.txHash, approve: voted.value.approve } };
+      const { cursor, events } = await this.getEvents(['accepted', 'voted'], [u64(id), new Address(member).toScVal()], from);
+      const [joined, voted] = ['accepted', 'voted'].map((name) => events.find((e) => e.name === name));
+      return { cursor, joined: joined ? { txHash: joined.txHash } : null, voted: voted ? { txHash: voted.txHash, approve: voted.value.approve } : null };
     },
     async getToken(contractId) { return call(contractId, 'get_token'); },
     /** Wasm hash of a deployed contract, 0x and 64 hex digits. Throws for a built in asset contract. */
