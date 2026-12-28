@@ -1,4 +1,4 @@
-import { Address, BASE_FEE, Contract, Keypair, Networks, Operation, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Address, BASE_FEE, Contract, Keypair, Networks, Operation, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { fromHex, toHex } from './keccak.mjs';
 
 // Throwaway testnet accounts that sign and send from a page or from Node. It has the write methods
@@ -23,10 +23,8 @@ const bytes = (b) => nativeToScVal(b, { type: 'bytes' });
 const hash = (h) => bytes(fromHex(h));
 const addr = (a) => new Address(a).toScVal();
 
-/** @param {{server:object, kernel:string, evaluator:string, router:string}} o server is an rpc.Server */
-export function createWallet({ server, kernel, evaluator, router, sleep = pause, clock = Date.now, pollMs = 1000, retryMs = 3000, tries = 5 }) {
-  const [buyer, seller, ...reviewers] = Array.from({ length: 5 }, () => Keypair.random());
-  const byId = new Map([buyer, seller, ...reviewers].map((k) => [k.publicKey(), k]));
+/** Sends for any of the accounts made here. */
+function createSender({ server, sleep = pause, clock = Date.now, pollMs = 1000, retryMs = 3000, tries = 5 }) {
   const unknown = new Map(); // by account: the last transaction whose answer never came
 
   /** The answer for one sent transaction, or null once the ledger clock says it can no longer land. */
@@ -93,13 +91,42 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
     }
     throw new WalletError(`${last} (${tries} tries)`);
   }
-  const call = (who, contract, fn, args) => send(who, [new Contract(contract).call(fn, ...args)]);
+  return { send, call: (who, contract, fn, args) => send(who, [new Contract(contract).call(fn, ...args)]) };
+}
+
+const acceptArgs = (id, member) => [u64(id), addr(member)];
+const voteArgs = (id, member, approve, deliverable, evidence) => [u64(id), addr(member), xdr.ScVal.scvBool(approve), hash(deliverable), hash(evidence)];
+
+/** One reviewer with a key of their own, for a page that takes part in a job someone else opens. */
+export function createReviewer({ server, evaluator, ...timing }) {
+  const key = Keypair.random();
+  const { call } = createSender({ server, ...timing });
+  const address = key.publicKey();
+  return {
+    address,
+    accept: (id) => call(key, evaluator, 'accept', acceptArgs(id, address)),
+    vote: (id, approve, deliverable, evidence) => call(key, evaluator, 'vote', voteArgs(id, address, approve, deliverable, evidence)),
+  };
+}
+
+/**
+ * @param {{server:object, kernel:string, evaluator:string, router:string, guest?:string|null}} o server is an rpc.Server.
+ * `guest` is the address of a reviewer whose key is somewhere else. They get the first seat.
+ */
+export function createWallet({ server, kernel, evaluator, router, guest = null, ...timing }) {
+  const { sleep = pause, retryMs = 3000 } = timing;
+  if (guest && !StrKey.isValidEd25519PublicKey(guest)) throw new WalletError('The reviewer link has a typing error. Ask for the link again.');
+  const [buyer, seller, ...reviewers] = Array.from({ length: guest ? 4 : 5 }, () => Keypair.random());
+  const byId = new Map([buyer, seller, ...reviewers].map((k) => [k.publicKey(), k]));
+  const { send, call } = createSender({ server, ...timing });
+  const committee = [...(guest ? [guest] : []), ...reviewers.map((k) => k.publicKey())];
   const signer = (id) => byId.get(id) ?? (() => { throw new WalletError(`no key for ${id}`); })();
 
   return {
     buyer: buyer.publicKey(),
     seller: seller.publicKey(),
-    committee: reviewers.map((k) => k.publicKey()),
+    committee,
+    guest,
     /** Friendbot gives the buyer free testnet XLM, then the buyer opens the other accounts in one transaction. */
     async fund(startingBalance = '500') {
       // Asked first, because the SDK reports a dead server as an account that was not found.
@@ -107,7 +134,9 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
       await up().catch(() => sleep(retryMs).then(up)).catch((e) => { throw new WalletError(`the testnet server did not answer: ${e.message}`); });
       // The SDK looks the funding up once, at once, so it can report a miss for money that did arrive. What counts is whether the buyer can pay.
       const refused = await server.fundAddress(buyer.publicKey()).then(() => null, (e) => e);
-      const accounts = [seller, ...reviewers].map((k) => Operation.createAccount({ destination: k.publicKey(), startingBalance }));
+      // A reviewer from an earlier job already has an account, and opening it twice would fail.
+      const known = guest && await server.getAccount(guest).then(() => true, () => false);
+      const accounts = [seller.publicKey(), ...committee].filter((id) => !(known && id === guest)).map((destination) => Operation.createAccount({ destination, startingBalance }));
       return send(buyer, accounts, { contractCall: false }).catch((e) => { throw refused && /account not found/i.test(e.message) ? new WalletError(`the testnet faucet gave no money: ${refused.message}`) : e; });
     },
     async open({ client, provider, budget, expiresAt, taskHash, specUri, spec, specHash, committee, threshold, voteWindow }) {
@@ -118,9 +147,9 @@ export function createWallet({ server, kernel, evaluator, router, sleep = pause,
       return { ...r, jobId: String(r.out) }; // from the landed transaction. The simulated id may have gone to someone else
     },
     approveCommittee: (id) => call(seller, evaluator, 'approve_committee', [u64(id)]),
-    accept: async (id, member) => call(signer(member), evaluator, 'accept', [u64(id), addr(member)]),
+    accept: async (id, member) => call(signer(member), evaluator, 'accept', acceptArgs(id, member)),
     vote: async (id, member, approve, deliverable, evidence) =>
-      call(signer(member), evaluator, 'vote', [u64(id), addr(member), xdr.ScVal.scvBool(approve), hash(deliverable), hash(evidence)]),
+      call(signer(member), evaluator, 'vote', voteArgs(id, member, approve, deliverable, evidence)),
     submit: (id, workHash) => call(seller, kernel, 'submit', [u64(id), hash(workHash), bytes(new Uint8Array())]),
     finalize: (id) => call(buyer, evaluator, 'finalize', [u64(id)]),
   };

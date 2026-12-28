@@ -14,7 +14,7 @@ const ZERO = '0x' + '00'.repeat(32);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Reads until `good` accepts the answer. Horizon and the RPC can trail the ledger by a few seconds. */
-async function until(read, good, what, sleep, tries = 20) {
+export async function until(read, good, what, sleep, tries = 20) {
   let last = 'no answer';
   for (let i = 0; i < tries; i++) {
     try {
@@ -33,6 +33,7 @@ async function until(read, good, what, sleep, tries = 20) {
  * Makes the accounts, opens the job, lets the reviewers join and hands in the answer.
  * The work is a summary of the transaction that made this job's own accounts, so it never existed before.
  * With honest false the seller changes the fee in its answer. `say` gets each transaction as it lands.
+ * A guest's key is somewhere else, so they join by themselves and this does not wait for it.
  * Calling it again with the same `steps` map carries on: a step that worked, or is still on its way, is not sent again.
  */
 export async function openJob({ wallet, reader, fetchTx, honest, steps = new Map(), say = () => {}, sleep = pause }) {
@@ -50,13 +51,14 @@ export async function openJob({ wallet, reader, fetchTx, honest, steps = new Map
   const made = await once('Accounts made and filled', () => wallet.fund());
   const spec = specBytes({ policy: POLICY, network: NETWORK, tx_hash: made.txHash, source: SOURCE_ALLOWLIST[0] });
   const specHash = toHex(keccak256(spec));
+  if (wallet.guest && !steps.has('from')) steps.set('from', await until(() => reader.ledger(), Boolean, 'the ledger number', sleep));
   const { jobId } = await once('Buyer opens the job and locks the money', async () => wallet.open({
     client: wallet.buyer, provider: wallet.seller, budget: PRICE, expiresAt: (await until(() => reader.now(), Boolean, 'the ledger time', sleep)) + EXPIRES_IN,
     taskHash: keccakHex(`task:${made.txHash}`), specUri: `${SOURCE_ALLOWLIST[0]}/transactions/${made.txHash}`,
     spec, specHash, committee: wallet.committee, threshold: THRESHOLD, voteWindow: VOTE_WINDOW,
   }));
   await once('Seller approves the reviewers', () => wallet.approveCommittee(jobId));
-  await Promise.all(wallet.committee.map((m, i) => once(`Reviewer ${i + 1} joins`, () => wallet.accept(jobId, m))));
+  await Promise.all(wallet.committee.map((m, i) => m !== wallet.guest && once(`Reviewer ${i + 1} joins`, () => wallet.accept(jobId, m))));
 
   const readTx = (s) => until(() => fetchTx(s.source, s.tx_hash), Boolean, 'the transaction to summarise', sleep);
   const truth = explainTx(parseSpec(spec), specHash, await readTx(parseSpec(spec)));
@@ -68,19 +70,45 @@ export async function openJob({ wallet, reader, fetchTx, honest, steps = new Map
   const cfg = await until(() => reader.getConfig(jobId), Boolean, `job ${jobId}`, sleep);
   const asked = parseSpec(cfg.spec);
   const again = explainTx(asked, cfg.specHash, await readTx(asked));
-  return { jobId, budget: held.budget, answer, again, workHash: held.workHash, redone: deliverableOf(again), txs, votes: [] };
+  return { jobId, budget: held.budget, answer, again, workHash: held.workHash, redone: deliverableOf(again), txs, votes: [], from: steps.get('from') };
+}
+
+/** Counts the votes known so far, by seat. A seat without a vote is undefined. */
+export function standing(job) {
+  const yes = job.votes.filter(Boolean).length;
+  return tally(3, THRESHOLD, yes, job.votes.filter((v) => v === false).length);
+}
+
+/** The next reviewer whose key is in this wallet and who has not voted. */
+export const nextSeat = (wallet, job) => wallet.committee.findIndex((m, i) => m !== wallet.guest && job.votes[i] === undefined);
+
+/** Reads from the chain what the guest did, and adds what is new to the job. True once their vote is known. */
+export async function readGuest({ wallet, reader, job, say = () => {} }) {
+  const seat = wallet.committee.indexOf(wallet.guest);
+  if (seat < 0 || job.votes[seat] !== undefined) return true;
+  const { joined, voted } = await reader.getSeat(job.jobId, wallet.guest, job.from);
+  const add = (label, { txHash }) => {
+    if (job.txs.some((t) => t.txHash === txHash)) return;
+    const step = { label: `Reviewer ${seat + 1} ${label}, from another browser`, txHash };
+    job.txs.push(step);
+    say(step);
+  };
+  if (joined) add('joins', joined);
+  if (!voted) return false;
+  job.votes[seat] = voted.approve;
+  add(`votes ${voted.approve ? 'yes' : 'no'}`, voted);
+  return true;
 }
 
 /** One reviewer's vote, cast as decided by the person. Returns 'pending', 'completed' or 'rejected'. */
 export async function castVote({ wallet, job, approve, say = () => {} }) {
-  const seat = job.votes.length;
+  const seat = nextSeat(wallet, job);
   const { txHash } = await wallet.vote(job.jobId, wallet.committee[seat], approve, approve ? job.workHash : ZERO, job.redone);
   const step = { label: `Reviewer ${seat + 1} votes ${approve ? 'yes' : 'no'}`, txHash };
-  job.votes.push(approve);
+  job.votes[seat] = approve;
   job.txs.push(step);
   say(step);
-  const yes = job.votes.filter(Boolean).length;
-  return tally(wallet.committee.length, THRESHOLD, yes, job.votes.length - yes);
+  return standing(job);
 }
 
 /** Triggers the payout or the refund, then reads from the chain how the job ended and what the fees were. */

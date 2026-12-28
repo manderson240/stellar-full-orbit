@@ -1,4 +1,5 @@
 import { mountLive } from './live.mjs';
+import { mountReview } from './review.mjs';
 import { buildStory, checkHtml, runCheck, sceneHtml } from './story.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -81,13 +82,14 @@ async function check() {
   $('result').innerHTML = checkHtml(result);
 }
 
-/** The Stellar code is 1 MB or so, so it loads on the first press. */
-async function connect() {
-  const [{ rpc }, { createReader, RPC_URL }, { createWallet }, { fetchTx }] = await Promise.all([
+/** The Stellar code is 1 MB or so, so it loads on the first press. For a job it makes the job's accounts, with no argument one reviewer. */
+async function connect(guest) {
+  const [{ rpc }, { createReader, RPC_URL }, { createReviewer, createWallet }, { fetchTx }] = await Promise.all([
     import('@stellar/stellar-sdk'), import('../src/rpc.mjs'), import('../src/wallet.mjs'), import('../src/horizon.mjs')]);
   const { jobs: kernel, evaluator, router } = data.deployments;
   const server = new rpc.Server(RPC_URL, { timeout: 15000 });
-  return { wallet: createWallet({ server, kernel, evaluator, router }), reader: createReader({ server, kernel, evaluator }), fetchTx };
+  const own = guest === undefined ? { reviewer: createReviewer({ server, evaluator }) } : { wallet: createWallet({ server, kernel, evaluator, router, guest }) };
+  return { ...own, reader: createReader({ server, kernel, evaluator }), fetchTx };
 }
 
 try {
@@ -103,6 +105,7 @@ try {
   $('run-check').onclick = check;
   liveStage();
   mountLive({ $, connect, draw: (scene) => drawStage(scene, $('live-stage')) });
+  mountReview({ $, connect: () => connect(), page: `${location.origin}${location.pathname}` });
   $('start').disabled = false;
 } catch (e) {
   $('load-error').hidden = false;

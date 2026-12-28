@@ -59,6 +59,16 @@ export class FakeChain {
     else this.cfg.rejections = (this.cfg.rejections ?? 0) + 1;
     if (!this.cfg.voteStart) this.cfg.voteStart = this.t;
   }
+  // Added for the reviewer in another browser: the event reads, from what happened above.
+  async ledger() { return 100; }
+  async getApproved(from) { // a number is a ledger to start from, a string is the cursor of the last answer
+    const upTo = this.log.length;
+    return { cursor: `at ${upTo}`, jobIds: this.log.slice(typeof from === 'string' ? Number(from.slice(3)) : 0).filter((l) => l === 'approveCommittee').map(() => '1') };
+  }
+  async getSeat(_id, member) {
+    const vote = this.votes.find((v) => v.m === member);
+    return { joined: this.cfg.accepted.includes(member) ? { txHash: 'a'.repeat(64) } : null, voted: vote ? { txHash: 'b'.repeat(64), approve: vote.approve } : null };
+  }
   // Added for the recorder: the open, finalize and refund paths, a simplified model of the contract rules.
   async sleep(ms) { this.t += Math.ceil(ms / 1000); }
   async open({ budget, expiresAt, specHash, spec, committee, threshold, voteWindow, provider }) {

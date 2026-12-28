@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Account, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, scValToNative } from '@stellar/stellar-sdk';
-import { createWallet } from '../src/wallet.mjs';
+import { createReviewer, createWallet } from '../src/wallet.mjs';
 import { fromHex, toHex } from '../src/keccak.mjs';
 import { ctr } from './helpers.mjs';
 
@@ -191,4 +191,34 @@ test('the faucet: a miss for money that arrived is fine, no money is said plainl
   await assert.rejects(walletOn(empty).fund(), /faucet gave no money: transaction status NOT_FOUND/);
   const down = Object.assign(fakeServer(), { fundAddress: miss, getAccount: async () => { throw new Error('socket closed'); } });
   await assert.rejects(walletOn(down).fund(), /^WalletError: socket closed/);
+});
+
+test('a guest gets the first seat, an account but no key here, and is not opened twice', async () => {
+  const guest = Keypair.random().publicKey();
+  const s = fakeServer({ returns: null });
+  const real = s.getAccount;
+  s.getAccount = async (a) => { if (a === guest) throw new Error('Account not found'); return real(a); };
+  const w = walletOn(s, { guest });
+  assert.deepEqual([w.committee[0], w.committee.length, new Set(w.committee).size], [guest, 3, 3]);
+  await w.fund();
+  assert.deepEqual(s.sent[0].operations.map((o) => o.destination), [w.seller, ...w.committee]);
+  await assert.rejects(w.vote('9', guest, true, H('55'), H('55')), /no key for/);
+  await assert.rejects(w.accept('9', guest), /no key for/);
+  s.getAccount = real;
+  const again = walletOn(s, { guest });
+  await again.fund();
+  assert.deepEqual(s.sent[1].operations.map((o) => o.destination), [again.seller, ...again.committee.slice(1)]);
+  assert.throws(() => walletOn(s, { guest: guest.slice(0, -1) + (guest.endsWith('A') ? 'B' : 'A') }), /typing error/);
+});
+
+test('a reviewer in another browser signs accept and vote with a key of their own', async () => {
+  const s = fakeServer({ returns: null });
+  let ms = 0;
+  const [r, other] = [0, 0].map(() => createReviewer({ server: s, evaluator: EVALUATOR, sleep: async (t) => { ms += t; }, clock: () => ms }));
+  assert.notEqual(r.address, other.address);
+  await r.accept('9');
+  await r.vote('9', false, H('00'), H('44'));
+  assert.deepEqual(s.sent.map(decoded).map((c) => [c.fn, c.by, c.contract, c.args[1]]), [['accept', r.address, EVALUATOR, r.address], ['vote', r.address, EVALUATOR, r.address]]);
+  for (const tx of s.sent) assert.ok(Keypair.fromPublicKey(r.address).verify(tx.hash(), sigOf(tx)));
+  assert.deepEqual(Object.keys(r).sort(), ['accept', 'address', 'vote']);
 });

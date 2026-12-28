@@ -35,7 +35,7 @@
 <h1>When a buyer can’t judge the work, a group votes on it</h1>
 <p>Stellar Full Orbit is escrow on Stellar. It holds the buyer’s money until reviewers both sides agreed on have voted. Their vote decides who gets it.</p>
 <button id="start" disabled>Follow one paid job</button>
-<p class="note">Five steps, about a minute, no wallet. It is a real job on Stellar testnet, and I ran every side of it myself. Then you can <a href="#live">run your own job and vote on it</a>.</p>
+<p class="note">Five steps, about a minute, no wallet. It is a real job on Stellar testnet, and I ran every side of it myself. Then you can <a href="#live">run your own job and vote on it</a>, or <a href="#review">let a second person vote</a>.</p>
 <p id="load-error" role="alert" hidden></p>
 <noscript><p>This page needs JavaScript. The same job is in the README on GitHub.</p></noscript>
 </section>
@@ -61,19 +61,35 @@
 <p>Here you are the reviewers. The page opens a new job on Stellar testnet and the seller hands in an answer. You see the same work done again, cast the votes, and the contract moves the money.</p>
 <p class="note">No wallet and no sign up. The page makes five throwaway accounts. Stellar’s faucet gives the buyer free test money, and the buyer opens the other four. The keys stay in this tab, so if you close it the job stops there.</p>
 <div id="live-work"></div>
-<p id="live-now" role="status" tabindex="-1"></p>
+<p id="live-now" class="now" role="status" tabindex="-1"></p>
 <div id="live-end"></div>
-<div id="live-votes" hidden><h3 id="live-ask"></h3><div class="choices"><button id="live-yes">Yes, pay the seller</button><button id="live-no" class="quiet">No, don’t pay</button></div></div>
+<div id="live-wait" class="choices" hidden><button id="live-skip" class="quiet">Vote without waiting</button></div>
+<div id="live-votes" class="votes" hidden><h3 id="live-ask"></h3><div class="choices"><button id="live-yes">Yes, pay the seller</button><button id="live-no" class="quiet">No, don’t pay</button></div></div>
 <div id="live-retry" class="choices" hidden><button id="live-again">Try again on the same job</button></div>
 <div id="live-leave" class="choices" hidden><button id="live-stop" class="quiet">Stop waiting</button></div>
 <div id="live-stage" class="stage" hidden></div>
+<div id="live-guest"></div>
 <div id="live-start" class="choices"><button id="live-honest" disabled>Start with an honest seller</button><button id="live-wrong" class="quiet" disabled>Start with a seller who changes the answer</button></div>
 <ul id="live-txs" class="txs" aria-label="Transactions of your job"></ul>
 </section>
 
+<section id="review" class="below">
+<h2>Be a reviewer in someone else’s job</h2>
+<p>A job you run alone has one person holding every key. Here a second person gets a vote.</p>
+<p>Press the button on another phone, in another browser or in another tab. It makes a key of its own and gives you a link for the browser that runs the job.</p>
+<p class="note">The link holds this reviewer’s public address and nothing secret. This tab reads the job from the chain, does the work again by itself and signs its own vote.</p>
+<div id="review-begin" class="choices"><button id="review-start" class="quiet" disabled>Be a reviewer</button></div>
+<div id="review-share" hidden><label for="review-link">Open this link in the browser that runs the job, or send it to that person</label><div class="choices"><input id="review-link" readonly><button id="review-copy">Copy link</button></div></div>
+<div id="review-work"></div>
+<p id="review-now" class="now" role="status" tabindex="-1"></p>
+<div id="review-votes" class="votes" hidden><h3 id="review-ask"></h3><div class="choices"><button id="review-yes">Yes, pay the seller</button><button id="review-no" class="quiet">No, don’t pay</button></div></div>
+<div id="review-retry" class="choices" hidden><button id="review-again">Try again</button></div>
+<ul id="review-txs" class="txs" aria-label="Your transactions as a reviewer"></ul>
+</section>
+
 <section class="below">
 <h2>What is not done yet</h2>
-<p>This is testnet only, with no users and no security audit. I ran every side of the recorded jobs myself, reviewers included, so they show how it works and not that strangers trust it. In your own job one person holds every key too. The contract cannot prove that a reviewer did the work.</p>
+<p>This is testnet only, with no users and no security audit. I ran every side of the recorded jobs myself, reviewers included, so they show how it works and not that strangers trust it. If you run a job alone, one person holds every key too. The contract cannot prove that a reviewer did the work.</p>
 <p>The <a href="https://github.com/manderson240/stellar-full-orbit#limits">README lists the other limits</a>. With Node installed, <code>npm ci && npm run demo</code> checks all five recorded jobs.</p>
 </section>
 </main>

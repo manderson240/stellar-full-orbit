@@ -61,6 +61,24 @@ export function createReader({ url = RPC_URL, kernel, evaluator, server = new rp
       const [c, spec] = await Promise.all([call(evaluator, 'get', [u64(id)]), call(evaluator, 'get_spec', [u64(id)])]);
       return mapConfig(c, spec);
     },
+    async ledger() { return (await server.getLatestLedger()).sequence; },
+    /** Committee contract events by name, then by topic. `from` is a ledger, or the cursor of an earlier answer. */
+    async getEvents(name, topics, from) {
+      const filters = [{ type: 'contract', contractIds: [evaluator], topics: [[xdr.ScVal.scvSymbol(name), ...topics].map((t) => (t === '*' ? t : t.toXDR('base64')))] }];
+      const got = await server.getEvents({ filters, ...(typeof from === 'number' ? { startLedger: from } : { cursor: from }) });
+      return { cursor: got.cursor, events: got.events.map((e) => ({ txHash: e.txHash, jobId: String(scValToNative(e.topic[1])), value: scValToNative(e.value) })) };
+    },
+    /** Jobs whose seller has approved the reviewers since `from`. */
+    async getApproved(from) {
+      const { cursor, events } = await this.getEvents('committee_approved', ['*'], from);
+      return { cursor, jobIds: events.map((e) => e.jobId) };
+    },
+    /** What one reviewer did on one job since ledger `from`: the transactions, and the vote. Null for not yet. */
+    async getSeat(id, member, from) {
+      const topics = [u64(id), new Address(member).toScVal()];
+      const [joined, voted] = await Promise.all(['accepted', 'voted'].map(async (name) => (await this.getEvents(name, topics, from)).events[0] ?? null));
+      return { joined: joined && { txHash: joined.txHash }, voted: voted && { txHash: voted.txHash, approve: voted.value.approve } };
+    },
     async getToken(contractId) { return call(contractId, 'get_token'); },
     /** Wasm hash of a deployed contract, 0x and 64 hex digits. Throws for a built in asset contract. */
     async getWasmHash(contractId) {
