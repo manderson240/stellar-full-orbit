@@ -219,7 +219,7 @@ test('the reviewer: a job decided without them ends, and one they cannot check g
   await t.live.vote(true);
   await t.live.vote(true);
   await when(() => t.theirs().phase === 'done');
-  assert.match(t.theirs().now, /decided without your vote/);
+  assert.match(t.theirs().now, /no confirmed vote from you/);
   assert.ok(t.theirs().link && !t.theirs().canStart);
 
   const u = setUp();
@@ -404,7 +404,7 @@ test('the reviewer: a job that ended before they could join is let go, and the n
   await t.live.vote(true);
   asleep = false;
   await when(() => t.theirs().phase === 'done');
-  assert.match(t.theirs().now, /Job 1: the seller got 100 XLM\. It was decided without your vote/);
+  assert.match(t.theirs().now, /Job 1: the seller got 100 XLM\. This tab has no confirmed vote from you on it/);
   assert.deepEqual(sent, [], 'nothing is sent to a job that is over');
   await t.live.start(true, GUEST);
   await when(() => t.theirs().phase === 'voting');
@@ -474,7 +474,7 @@ test('the reviewer: a job that ends while their vote is on its way waits for the
   assert.equal(t.theirs().phase, 'sending');
   land();
   await when(() => t.theirs().phase === 'done');
-  assert.doesNotMatch(t.theirs().now, /without your vote/);
+  assert.doesNotMatch(t.theirs().now, /no confirmed vote/);
 });
 
 test('a reviewer link opened in a tab that already shows the page is taken, and a job alone gives it up', async () => {
@@ -615,4 +615,28 @@ test('the reviewer: a vote that failed twice is asked for again after the job th
   await when(() => t.chain.jobs.get('2').cfg.accepted.includes(GUEST) && /^Job 1 .*Your vote is next/.test(t.theirs().now));
   await t.other.vote(true);
   assert.equal(t.chain.jobs.get('1').votes[0].m, GUEST);
+});
+
+test('the reviewer: two open jobs whose terms cannot be read are asked about at the normal pace', async () => {
+  const waits = [];
+  let reads = 0;
+  const job = { state: 'Submitted', budget: '1', workHash: '0x' + '11'.repeat(32) };
+  const reader = {
+    ledger: async () => 1,
+    getApproved: async (from) => ({ cursor: from + 1, jobIds: from === 1 ? ['1', '2'] : [] }),
+    getJob: async () => job,
+    // Joining works, and every later read of the terms, which the vote needs, fails.
+    getConfig: async () => { reads += 1; if (reads > 300) return never(); if (reads <= 2 || joining) return { committee: [GUEST], accepted: [GUEST] }; throw new Error('busy'); },
+  };
+  let joining = false;
+  const other = createReview({
+    pollMs: 7, connect: async () => ({ reviewer: { address: GUEST }, reader, fetchTx: async () => null }),
+    paint: (s) => { joining = s.phase === 'joining'; },
+    sleep: async (n) => { waits.push([n, reads]); await idle(1); },
+  });
+  other.start();
+  await when(() => waits.length > 30 || reads > 200);
+  assert.ok(reads < 200, `${reads} reads of the terms and ${waits.length} pauses`);
+  const most = Math.max(...waits.slice(1).map(([, n], i) => n - waits[i][1]));
+  assert.ok(most <= 3, `${most} reads of the terms without a pause`);
 });

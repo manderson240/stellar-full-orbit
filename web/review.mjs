@@ -125,6 +125,7 @@ export function createReview({ connect, paint, sleep = pause, pollMs = 3000, loa
       // Whoever runs the job may have left it for a new one. A vote that is asked for, or on its way, comes first, and so does a second try.
       if (queue.length && (['joined', 'voted'].includes(s.phase) || (s.phase === 'stuck' && s.fails > 1))) {
         if (s.phase !== 'voted') leave(jobId, s.phase === 'stuck');
+        await sleep(pollMs); // two jobs that take turns while reads fail still ask at the normal pace
         return;
       }
       if (queue.length && !s.more) set({ more: true });
@@ -181,7 +182,7 @@ export function reviewView({ phase, address, jobId, budget, check, txs, mine, en
       voting: `Job ${jobId} has ${xlm(budget ?? 0)} in escrow. Your vote is next.${waits}`,
       sending: 'Sending your vote…',
       voted: `Your ${mine ? 'yes' : 'no'} is on the chain. Waiting for the other reviewers. You can close this tab if you like.`,
-      done: `Job ${jobId}: ${end?.paid ? 'the seller got' : 'the buyer got'} ${xlm(end?.budget ?? 0)}${end?.paid ? '' : ' back'}.${mine === undefined ? ' It was decided without your vote.' : ''} The same link works for another job while this tab is open.`,
+      done: `Job ${jobId}: ${end?.paid ? 'the seller got' : 'the buyer got'} ${xlm(end?.budget ?? 0)}${end?.paid ? '' : ' back'}.${mine === undefined ? ' This tab has no confirmed vote from you on it.' : ''} The same link works for another job while this tab is open.`,
       failed: error,
       stuck: `${error}${waits}`,
       refused: error,

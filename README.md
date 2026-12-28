@@ -323,7 +323,7 @@ The x402 proposal thread (x402-foundation/x402 issue 4593) had 17 comments on 20
 | Evaluator | `cargo test --locked -p arl-evaluator` | 35 |
 | Router | `cargo test --locked -p arl-router` | 5 |
 | Vendored kernel, upstream's own | `cargo test --locked -p stellar-8183-commerce` | 27 |
-| Node | `npm test` | 213 |
+| Node | `npm test` | 214 |
 
 The Node suite covers the demo page's steps, its check, the job a visitor runs and the reviewer in another browser, including a changed snapshot and an unreachable testnet, without opening a browser. It also includes the `X-ARL-Job` right to left parser, one failing test per seller check of spec section 3, the 409 reuse test, the 8c submit refusal, the buyer's asset, contract, wasm hash and `keccak256(body)` refusals, and a determinism test: 3 runs over 20 transactions give identical manifests.
 
@@ -426,7 +426,7 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | test/page.test.mjs | 260 |
 | test/record-jobs.test.mjs | 130 |
 | test/record-steps.test.mjs | 58 |
-| test/review.test.mjs | 618 |
+| test/review.test.mjs | 642 |
 | test/seller.test.mjs | 150 |
 | test/terms.test.mjs | 77 |
 | test/verify.test.mjs | 155 |
@@ -434,11 +434,11 @@ Code written here, vendored code excluded. Regenerate with `npm run loc`.
 | web/style.css | 95 |
 | web/live.mjs | 256 |
 | web/page.mjs | 113 |
-| web/review.mjs | 228 |
+| web/review.mjs | 229 |
 | web/sdk.mjs | 11 |
 | web/story.mjs | 157 |
 | index.html | 97 |
-| total | 7641 |
+| total | 7666 |
 
 ## Future roadmap
 
