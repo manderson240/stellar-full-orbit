@@ -56,6 +56,9 @@ dd { margin: 0; font-weight: 650; text-align: right; font-variant-numeric: tabul
 .txs span { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .choices { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1rem 0; }
+#live-votes { position: sticky; bottom: 0; padding: .7rem 0; background: var(--paper); border-top: 2px solid var(--line); } /* in reach while the table is read */
+#live-votes .choices { margin: .6rem 0 0; }
+#live-votes button { padding-inline: .9rem; }
 #live { scroll-margin-top: 1rem; }
 #live-stage { margin: 1.2rem 0; max-width: 26rem; }
 #live-now { font-weight: 650; }

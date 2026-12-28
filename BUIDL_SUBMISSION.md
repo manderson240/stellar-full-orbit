@@ -50,7 +50,7 @@ Escrow on Stellar for work a buyer cannot judge alone. A group of reviewers both
 ### See it work
 
 - **[Open the demo page](https://manderson240.github.io/stellar-full-orbit/)** and follow one real testnet job in five steps, on a phone or a laptop, with no wallet and no install. Each step links its transactions, and a button compares the recorded job with the live chain.
-- **Then run your own job on the same page.** It opens a new job on Stellar testnet with free test money. Pick an honest seller or one who changes the answer, see the same work done again, and cast the reviewers' votes. The contract pays the seller or refunds the buyer, and each step links its transaction. If a step fails or its transaction gets no answer, the page offers Try again, which carries on with the same job. If the first step never ends, reload the page. I recorded six of these live jobs on 27 December 2026, numbers 9 to 12, 15 and 22, four from the page and two with `npm run try`. Two paid the seller and four refunded the buyer.
+- **Then run your own job on the same page.** It opens a new job on Stellar testnet with free test money. Pick an honest seller or one who changes the answer, see the same work done again, and cast the reviewers' votes. The contract pays the seller or refunds the buyer, and each step links its transaction. If a step fails or its transaction gets no answer, the page offers Try again, which carries on with the same job. If a wait passes a minute without progress, the page says so and lets you stop and start a new job. I recorded six of these live jobs on 27 December 2026, numbers 9 to 12, 15 and 22, four from the page and two with `npm run try`. Two paid the seller and four refunded the buyer.
 - Watch the [demo video](https://raw.githubusercontent.com/manderson240/stellar-full-orbit/main/docs/stellar_orbit_demo.mp4), 2 minutes 32 seconds long.
 - Run `npm ci && npm run demo`. It needs Node, but no wallet and no key. It replays five recorded testnet jobs and compares each one's state, work hash and vote counts with the live chain.
 - Jobs 2 to 6, which `npm run verify` checks, show five different endings: paid, rejected, declined by the seller, expired, and delivered too close to the deadline for a vote. One paid job: [opened](https://testnet.steexp.com/tx/a158f729cc1d3ac92ac786d57ffd28e7439b87c1d5bc29167ef56f8542b1f99f), then [paid out](https://testnet.steexp.com/tx/5fb9eb7cdd564bfe49ef9eafbd36b3334e0883d25c8b0dadf52ed0dcc9b6c048) 55 seconds later.
@@ -83,6 +83,11 @@ Other developers can reuse it. A job on the same stellar-8183 contract can name 
 
 ### Why it fits Stellar
 
+- **One signature opens a job.** On Stellar one approval can cover several contract calls, so the buyer creates the job, names the reviewers and locks the money in a single transaction.
+- **The escrow holds XLM itself.** Fees are paid in the same coin, so a buyer needs no second token to start.
+- **A group can decide quickly.** Job 2 went from opened to paid in 55 seconds, with two reviewers voting in between. I held every key, so that is the speed of the network and not of people.
+- **It builds on a contract Stellar already has.** stellar-8183 gives each job one address that decides. Mine puts a group behind that address without changing the contract.
+
 Contract fees decide the smallest job worth protecting, so I measured them. By my estimate at mainnet prices on 2026-12-22, a job costs about 0.71 XLM in fees when there is one job a day, and about 0.42 XLM each at ten a day. At one job a day that is 5 percent of a 14 XLM job. For small jobs a direct payment is the better choice.
 
 The seller asks for payment with x402, the web's "payment required" reply, so a program can read the price and the reviewers by asking for the page.
@@ -90,7 +95,7 @@ The seller asks for payment with x402, the web's "payment required" reply, so a 
 ### Built and tested
 
 - Live on Stellar testnet: the stellar-8183 job contract and my two contracts, one for the reviewers and one for the single signature.
-- My 40 contract tests, the job contract's own 27 and 170 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
+- My 40 contract tests, the job contract's own 27 and 173 Node tests pass. I broke the rejection rule on purpose and three tests caught it.
 - The seller server has completed a job on testnet.
 - MIT licensed, and the README shows how to check the recorded jobs.
 

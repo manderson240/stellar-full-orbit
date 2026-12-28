@@ -5,70 +5,98 @@ import { EXPLORER, esc, print, xlm } from './story.mjs';
 // it. page.mjs puts the view on the screen and passes `connect`, which loads the wallet and the readers.
 
 const FIELDS = [['successful', 'Did it succeed?'], ['ledger', 'Ledger'], ['operation_count', 'Operations'], ['fee_charged', 'Fee in stroops']];
-const STARTS = ['idle', 'done', 'failed', 'stuck'];
+const STARTS = ['idle', 'done', 'failed', 'stuck', 'left'];
 const MOOD = { opening: 'busy', sending: 'busy', settling: 'busy', done: 'result', failed: 'trouble', stuck: 'trouble' };
 const STEPS = 7; // transactions before the first vote
+const SLOW = 60_000; // milliseconds without progress before the page says so and lets the visitor leave
+const LOAD = 45_000; // for the Stellar code
 const said = (v) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v));
 
+/** `promise`, or an error after `ms`. */
+function within(promise, ms) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`no answer in ${ms / 1000} seconds`)), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 /** @param {{connect:() => Promise<{wallet:object, reader:object, fetchTx:Function}>, paint:(state:object) => void}} o */
-export function createLive({ connect, paint }) {
+export function createLive({ connect, paint, slowMs = SLOW, loadMs = LOAD }) {
   let s = { phase: 'idle', txs: [] };
   let tools;
   let run = 0;
   let again; // what Try again repeats
-  const set = (over) => { s = { ...s, ...over }; paint(s); };
-  // A step that lands after its job stopped belongs to that job, not to the one started since.
+  let slowly;
+  /** Every change restarts the clock, so `slow` means this long without any progress. */
+  const set = (over) => {
+    s = { ...s, slow: false, ...over };
+    clearTimeout(slowly);
+    if (MOOD[s.phase] === 'busy' && !s.slow) slowly = setTimeout(() => set({ slow: true }), slowMs);
+    paint(s);
+  };
+  // What arrives after its job stopped or was left belongs to that job, not to the one started since.
   const sayFor = (mine) => (step) => { if (mine === run) set({ txs: [...s.txs, step] }); };
   const short = (e) => String(e?.message ?? e).split('\n')[0].slice(0, 240);
+  const stuck = (error, repeat) => { again = repeat; set({ phase: 'stuck', error }); };
 
   async function open(honest, steps) {
+    const mine = run;
     set({ phase: 'opening' });
     try {
-      set({ job: await openJob({ ...tools, honest, steps, say: sayFor(run) }), phase: 'voting' });
+      const job = await openJob({ ...tools, honest, steps, say: sayFor(mine) });
+      if (mine === run) set({ job, phase: 'voting' });
     } catch (e) {
-      again = () => open(honest, steps);
-      set({ phase: 'stuck', error: `This job is not ready for votes yet: ${short(e)}. Try again carries on from the last step that worked.` });
+      if (mine === run) stuck(`This job is not ready for votes yet: ${short(e)}. Try again carries on from the last step that worked.`, () => open(honest, steps));
     }
   }
   async function pay() {
+    const mine = run;
     set({ phase: 'settling' });
     try {
-      set({ end: await settle({ ...tools, job: s.job, say: sayFor(run) }), phase: 'done' });
+      const end = await settle({ ...tools, job: s.job, say: sayFor(mine) });
+      if (mine === run) set({ end, phase: 'done' });
     } catch (e) {
-      again = pay;
-      set({ phase: 'stuck', error: s.job.settledBy ? `${short(e)}. Try again to read how it ended.` : `Moving the money is not confirmed: ${short(e)}. Trying again never pays twice.` });
+      if (mine === run) stuck(s.job.settledBy ? `${short(e)}. Try again to read how it ended.` : `Moving the money is not confirmed: ${short(e)}. Trying again never pays twice.`, pay);
     }
   }
   async function cast(approve) {
+    const mine = run;
     set({ phase: 'sending' });
-    let state;
     try {
-      state = await castVote({ ...tools, job: s.job, approve, say: sayFor(run) });
+      const state = await castVote({ ...tools, job: s.job, approve, say: sayFor(mine) });
+      if (mine !== run) return;
+      if (state === 'pending') return set({ phase: 'voting' });
     } catch (e) {
-      again = () => cast(approve); // the same vote, because the first one may have landed after all
-      return set({ phase: 'stuck', error: `The vote is not confirmed: ${short(e)}. The money is still in the contract.` });
+      // Try again sends the same vote, because the first one may have landed after all.
+      if (mine === run) stuck(`The vote is not confirmed: ${short(e)}. The money is still in the contract.`, () => cast(approve));
+      return;
     }
-    return state === 'pending' ? set({ phase: 'voting' }) : pay();
+    await pay();
   }
 
   return {
     /** Every start makes new accounts, so a job that stopped half way never blocks the next one. */
     async start(honest) {
       if (!STARTS.includes(s.phase)) return;
+      const mine = ++run;
       set({ phase: 'opening', txs: [], job: null, end: null, error: null });
-      run += 1;
       try {
-        tools = await connect();
+        tools = await within(connect(), loadMs);
       } catch (e) {
-        return set({ phase: 'failed', reload: true, error: `This page could not load its Stellar code (${e?.message ?? e}). Reload the page to try again.` });
+        return mine === run && set({ phase: 'failed', reload: true, error: `This page could not load its Stellar code (${e?.message ?? e}). Reload the page to try again.` });
       }
-      await open(honest, new Map());
+      if (mine === run) await open(honest, new Map());
     },
     async vote(approve) {
       if (s.phase === 'voting') await cast(approve); // not on a second press while the first vote is on its way
     },
     async retry() {
       if (s.phase === 'stuck') await again();
+    },
+    /** Gives up on a long wait. The old job is left alone, and a new start makes new accounts. */
+    leave() {
+      if (!s.slow) return;
+      run += 1;
+      set({ phase: 'left' });
     },
   };
 }
@@ -86,25 +114,33 @@ export function liveScene({ phase, txs, job, end, reload }) {
 }
 
 /** What the section shows for a state: text for the status line and html for the rest. */
-export function liveView({ phase, txs, job, end, error, reload }) {
+export function liveView({ phase, txs, job, end, error, reload, slow }) {
   const seat = job ? job.votes.length + 1 : 0;
-  const now = {
+  const step = `step ${Math.min(txs.length + 1, STEPS)} of ${STEPS}`;
+  const waits = 'more than a minute without progress. Testnet may be slow. You can keep waiting, or stop here and start a new job.';
+  const now = slow ? {
+    opening: `Still on ${step}, ${waits}`,
+    sending: `Still sending the vote, ${waits}`,
+    settling: `Still moving the money, ${waits}`,
+  }[phase] : {
     idle: '',
-    opening: `Opening your job on Stellar testnet, step ${Math.min(txs.length + 1, STEPS)} of ${STEPS}. It takes about half a minute.`,
+    opening: `Opening your job on Stellar testnet, ${step}. This usually takes about half a minute.`,
     voting: `Job ${job?.jobId} is live and ${xlm(job?.budget ?? 0)} is in escrow. It is your turn.`,
     sending: 'Sending the vote…',
     settling: 'The vote is decided. Moving the money…',
     done: end?.paid ? `Job ${job?.jobId}: the seller got ${xlm(end.budget)}.` : `Job ${job?.jobId}: the buyer got ${xlm(end?.budget ?? 0)} back.`,
     failed: error,
     stuck: error,
+    left: 'You left that job. It only held test money, and you can start a new one.',
   }[phase];
   return {
     now,
     mood: MOOD[phase] ?? '',
     canStart: STARTS.includes(phase) && !reload,
     canRetry: phase === 'stuck',
+    canLeave: Boolean(slow),
     canVote: phase === 'voting',
-    ask: phase === 'voting' ? `Reviewer ${seat} of 3: should the seller be paid?` : '',
+    ask: phase === 'voting' ? `The fingerprints ${job.workHash === job.redone ? 'match' : 'differ'}. Reviewer ${seat} of 3: should the seller be paid?` : '',
     txs: txs.map((t) => `<li><a href="${EXPLORER}${esc(t.txHash)}" target="_blank" rel="noopener noreferrer">${esc(t.label)}<span>${esc(print(t.txHash))}</span></a></li>`).join(''),
     work: job ? workHtml(job) : '',
     end: phase === 'done' ? endHtml(end) : '',
@@ -141,6 +177,8 @@ export function mountLive({ $, connect, draw = () => {} }) {
     $('live-honest').className = v.canRetry ? 'quiet' : ''; // one dark button at a time
     $('live-votes').hidden = !v.canVote;
     $('live-retry').hidden = !v.canRetry;
+    if (!v.canLeave && globalThis.document?.activeElement === $('live-stop')) $('live-now').focus({ preventScroll: true });
+    $('live-leave').hidden = !v.canLeave;
     $('live-ask').textContent = v.ask;
     for (const part of ['txs', 'work', 'end']) {
       const had = drawn[part] ?? '';
@@ -152,6 +190,8 @@ export function mountLive({ $, connect, draw = () => {} }) {
     }
     if (pressed) $('live-now').scrollIntoView({ block: 'nearest' });
     if (v.canRetry) $('live-retry').scrollIntoView({ block: 'nearest' });
+    // Only for someone who is looking at the status line, because this one comes without a press.
+    if (v.canLeave && top('live-now') > 0 && top('live-now') < globalThis.innerHeight) $('live-leave').scrollIntoView({ block: 'nearest' });
     if (v.mood === 'result') $('live-stage').scrollIntoView({ block: 'nearest' }); // the line above it stays on screen
     // The table appears above the line someone is reading. If it landed above the screen, go to its top.
     if (v.canVote && state.job.votes.length === 0 && top('live-work') < 0 && top('live-now') > 0) $('live-work').scrollIntoView();
@@ -162,5 +202,6 @@ export function mountLive({ $, connect, draw = () => {} }) {
   $('live-yes').onclick = () => live.vote(true);
   $('live-no').onclick = () => live.vote(false);
   $('live-again').onclick = () => live.retry();
+  $('live-stop').onclick = () => live.leave();
   for (const id of ['live-honest', 'live-wrong']) $(id).disabled = false;
 }
